@@ -55,11 +55,16 @@ public struct VirtualMachine: Equatable, Sendable, Identifiable {
     /// What the person called it.
     public let name: String
     public let directory: URL
+    /// Operating system line this profile belongs to; defaults to `.andariumOriginal`.
+    public let systemID: SystemID
 
-    public init(id: VirtualMachineID, name: String, directory: URL) {
+    public init(
+        id: VirtualMachineID, name: String, directory: URL, systemID: SystemID = .andariumOriginal
+    ) {
         self.id = id
         self.name = name
         self.directory = directory
+        self.systemID = systemID
     }
 }
 
@@ -250,6 +255,7 @@ struct VirtualMachineRecord: Codable, Equatable {
     var id: VirtualMachineID
     var name: String
     var created: Date
+    var systemID: SystemID?
 }
 
 /// What a delete came to once the virtual machine was out of the lists.
@@ -350,7 +356,8 @@ public struct VirtualMachineStore: Sendable {
         guard let folderFacts = try? disk.facts(of: folder), folderFacts.kind == .directory,
               let record = readRecord(in: folder), record.id == id
         else { return nil }
-        return VirtualMachine(id: id, name: record.name, directory: folder)
+        return VirtualMachine(
+            id: id, name: record.name, directory: folder, systemID: record.systemID ?? .andariumOriginal)
     }
 
     private func readRecord(in folder: URL) -> VirtualMachineRecord? {
@@ -372,7 +379,9 @@ public struct VirtualMachineStore: Sendable {
     /// not take besides those of the others (the ordinary one's). The folder is
     /// made exclusively and the record is written before anything can see it as
     /// ready; a failure removes what was made.
-    public func create(name typed: String, reserved: [String] = []) throws -> VirtualMachine {
+    public func create(
+        name typed: String, reserved: [String] = [], systemID: SystemID = .andariumOriginal
+    ) throws -> VirtualMachine {
         let existing = try list()
         let name = VirtualMachineName.trimmed(typed)
         if let refusal = VirtualMachineName.refusal(name, among: existing.map(\.name) + reserved) {
@@ -397,13 +406,14 @@ public struct VirtualMachineStore: Sendable {
                 encoder.dateEncodingStrategy = .iso8601
                 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
                 let record = VirtualMachineRecord(
-                    schema: VirtualMachineRecord.currentSchema, id: id, name: name, created: Date())
+                    schema: VirtualMachineRecord.currentSchema, id: id, name: name, created: Date(),
+                    systemID: systemID)
                 try disk.write(try encoder.encode(record), to: folder.appendingPathComponent(Self.recordName))
             } catch {
                 try? disk.remove(folder)
                 throw VirtualMachineError.failed(error.localizedDescription)
             }
-            return VirtualMachine(id: id, name: name, directory: folder)
+            return VirtualMachine(id: id, name: name, directory: folder, systemID: systemID)
         }
         throw VirtualMachineError.failed("no free identifier")
     }
@@ -563,6 +573,13 @@ public enum VirtualMachineTarget: Equatable, Sendable {
     public var machineID: VirtualMachineID? {
         if case let .named(machine) = self { return machine.id }
         return nil
+    }
+
+    public var systemID: SystemID {
+        switch self {
+        case .ordinary, .isolated: .andariumOriginal
+        case let .named(machine): machine.systemID
+        }
     }
 
     /// The target of a launch. Only a person's own launch reads the choice; a

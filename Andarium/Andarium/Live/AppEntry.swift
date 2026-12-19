@@ -223,7 +223,6 @@ struct AppEntry {
         let launch = overrides
         let bundle = Bundle.main
         let version = Self.appVersion(bundle)
-        let systemFolder = bundle.resourceURL?.appendingPathComponent(SystemFolder.name)
         let host = Self.hostDevice()
         // A UI test of the hardware keyboard and mouse opens the session with
         // no guest behind it.
@@ -232,7 +231,26 @@ struct AppEntry {
                 host: host, version: version, environment: environment, screenArea: launch.screenArea)
         }
 
+        let systemCatalog = SystemCatalog(bundleResourceURL: bundle.resourceURL)
+        let profileSystemID = target.systemID
+        var systemFolder: URL?
         var problem: String?
+        do {
+            systemFolder = try systemCatalog.validateBoot(
+                profileSystem: profileSystemID, targetSystem: profileSystemID)
+        } catch let error as SystemIsolationError {
+            switch error {
+            case .missingSystemDirectory:
+                systemFolder = nil
+            case let .systemMismatch(profileSystem, targetSystem):
+                problem = "Profile system \(profileSystem.rawValue) cannot boot \(targetSystem.rawValue)."
+            case let .systemNotBootable(id, status):
+                problem = "System \(id.rawValue) is not bootable (status: \(status.rawValue))."
+            }
+        } catch {
+            problem = error.localizedDescription
+        }
+
         var system = SystemInfo(
             version: "", release: "unknown", securityPatch: nil,
             kernel: "", architecture: "", appVersion: version
@@ -247,7 +265,7 @@ struct AppEntry {
                 problem = String(localized: "This copy of Andarium does not carry a usable system: \(error.localizedDescription)")
             }
         } else {
-            problem = String(localized: "This copy of Andarium does not carry a system.")
+            problem = problem ?? String(localized: "This copy of Andarium does not carry a system.")
         }
 
         let locations = GuestLocations(directory: guestFolder)
