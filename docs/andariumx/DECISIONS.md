@@ -46,3 +46,25 @@
 - **Decisión:** Declarar formalmente a **AndariumX** como proyecto independiente no destinado a contribuir al repositorio original, estableciendo la jerarquía de 5 niveles: (1) instrucciones explícitas más recientes del propietario, (2) reglas/requisitos/decisiones de AndariumX, (3) arquitectura y objetivos de AndariumX, (4) convenciones del repositorio original y (5) decisiones autónomas del agente. En conflicto prevalece AndariumX, manteniendo el cumplimiento estricto de licencias, legalidad y restricciones técnicas/de seguridad, y evitando cambios innecesarios sobre funciones originales.
 - **Alternativas descartadas:** Subordinar las decisiones de AndariumX a las políticas de contribución de `upstream` (bloquearía objetivos fundamentales del proyecto).
 - **Consecuencias:** Libertad técnica para reorganizar o ampliar componentes upstream cuando AndariumX lo requiera, y protección explícita frente a futuras sincronizaciones desde `upstream` para que nunca sobrescriban reglas, identidad o funcionalidades propias sin revisión previa.
+
+## ADR-007: Política permanente de control de versiones y sincronización a `origin/develop`
+- **Fecha:** 2026-12-19
+- **Estado:** Aceptada
+- **Contexto:** El desarrollo se realiza desde Windows sobre un fork público (`asclepiotwo/AndariumX`), con necesidad de mantener trazabilidad en GitHub sin comprometer `main` ni filtrar artefactos no redistribuibles.
+- **Decisión:** Al finalizar cada fase o hito, ejecutar verificaciones, actualizar documentación, commitear en `develop`, hacer `git push` automático a `origin/develop` y verificar sincronización remota. Mantener `main` intacta, prohibir `force push` y publicación de releases sin autorización, y prohibir estrictamente subir credenciales, claves, datos personales, IPAs o recursos externos restringidos al repositorio público.
+- **Consecuencias:** Historial remoto siempre sincronizado y auditable sin fricción manual en cada hito.
+
+## ADR-008: Compilación rápida en CI (`xcode-27`) reutilizando artefactos precompilados de `Andarium-1.3-20.ipa`
+- **Fecha:** 2026-12-19
+- **Estado:** Aceptada (workflow preparado en Fase 1; primera ejecución en Fase 2)
+- **Contexto:** El repositorio no incluye los binarios precompilados (`accepted-release.env`, kernel `android-6.18`, AOT, Mesa/KosmicKrisp) y el propietario autorizó reutilizar `Andarium-1.3-20.ipa` como fuente local/privada, además de usar SideStore con Apple ID gratuita.
+- **Decisión:** Preparar [`.github/workflows/build-andariumx-ios.yml`](../../.github/workflows/build-andariumx-ios.yml) con `workflow_dispatch` en `runs-on: xcode-27`, soportando verificación ligera (`verify-env-and-tests`) y compilación sin firma (`build-unsigned-ipa-prebuilt`) alimentada por secreto privado temporal (`PREBUILT_IPA_URL`) fuera de Git, empaquetando un `.ipa` sin firmar para SideStore.
+- **Alternativas descartadas:** Recompilar todo LLVM/Mesa/kernel/AOSP en cada build inicial (altísimo tiempo de ejecución y riesgo de desbordar disco/caché de 10 GB del runner).
+- **Consecuencias:** Permite iterar rápidamente sobre la app iOS (`AndariumCore`, UI, identidad `com.andariumx.app`, gestor multi-sistema) reservando la compilación C++/kernel completa solo para cuando sea estrictamente necesaria.
+
+## ADR-009: Estrategia híbrida (Estrategia D) para Pixel Edition *(Propuesta)*
+- **Fecha:** 2026-12-19
+- **Estado:** Propuesta (pendiente de aprobación del usuario al cierre de Fase 1)
+- **Contexto:** Adaptar una imagen de fábrica de Pixel 10 Pro (Estrategia A) es incompatible con el contrato de 2 discos, kernel UML `6.18.67` y HALs Virtio/Mesa de Kernarium; usar una GSI (Estrategia B) rompería las 35 series de parches (`p0001`–`p0037`).
+- **Decisión propuesta:** Adoptar la **Estrategia D (Híbrida)** documentada en [`PIXEL_FEASIBILITY.md`](PIXEL_FEASIBILITY.md): mantener la base Android de Andarium (`lineage_andarium`) y aplicar en una primera etapa overlays systemless vía Magisk (`init_boot-magisk.img`) + módulos/GApps/propiedades iterables por ADB inalámbrico, evolucionando posteriormente a una imagen derivada en `Library/Systems/pixel-edition/` si los cambios estructurales lo exigen.
+- **Consecuencias:** Máxima probabilidad de arranque, conservación de HALs Virtio/gráficos y preservación parcial de AOT mientras `system.img` base permanezca intacto.

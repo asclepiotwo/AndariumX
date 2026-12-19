@@ -1,0 +1,43 @@
+# Auditoría de acceso de desarrollo: Root y ADB (`DEVELOPMENT_ACCESS.md`)
+
+**Leyenda de evidencias:** `[VERIFIED]`, `[INFERRED]`, `[PROPOSED]`, `[UNKNOWN]`, `[BLOCKED]`.
+
+---
+
+## 1. Sistema de Root actual en Andarium 1.3
+
+- **`[VERIFIED]` Mecanismo de arranque (`android/lineage-24/README.md`, `LiveRuntime.swift`, `Model+Root.swift`):**
+  - Los releases con soporte de root llevan `root/init_boot-magisk.img` (ramdisk parcheado desde `init_boot.img` con `tools/magisk-boot.py`) y la APK oficial `Magisk-v31.1.apk` verificada por SHA-256 (`metadata/magisk.env`).
+  - Cuando el usuario activa el interruptor **Root** en Home/Ajustes de un perfil, Andarium arranca usando `root/init_boot-magisk.img` en lugar del `init_boot` estándar, instala `Magisk-v31.1.apk` en el primer arranque root (`RootAppStep`) y guarda la elección por perfil (`Guest.root`).
+  - **Recuperación automática (`RootFallbackRule`):** si un arranque con root falla o es detenido antes de completarse el boot, el siguiente inicio vuelve al ramdisk no-root o ofrece arranque en **`safe_mode`** (`androidboot.kernarium.safe_mode=1` → `ro.sys.safemode`, desactiva módulos Magisk y Zygisk).
+- **`[INFERRED]` Adaptación para Pixel Edition:**
+  - En `Pixel Edition` (Estrategia D), `init_boot-magisk.img` es fundamental para inyectar módulos systemless (propiedades Pixel, GApps Etapa 1, `privapp-permissions`) sin recompilar `system.img` ni el IPA.
+  - Puede activarse selectivamente en perfiles de desarrollo (*Pixel de desarrollo*) y dejarse desactivado u opcional en perfiles personales (*Pixel personal*).
+
+## 2. Sistema ADB y exposición a red local
+
+- **`[VERIFIED]` Transporte base (`adbd` sobre `vsock 5555`):**
+  - El host iOS mantiene un par RSA-2048 único por perfil en Keychain (`AdbKeyStore.swift`), cuya clave pública viaja en el arranque (`ro.boot.kernarium.adb_key`) para que `adbd` autorice automáticamente a la app iOS (`p0011`).
+  - En builds `user` (`ro.adb.secure=1`), `ro.boot.kernarium.adb_tcp=0` desactiva TCP 5555 directo en Release por seguridad, dejando el canal en `vsock 5555` (salvo en Debug/puente).
+- **`[VERIFIED]` ADB sobre red en Andarium (`AdbNetworkBridge` en `AndariumCore/Adb/NetworkBridge.swift`):**
+  - Andarium incluye un puente TCP IPv4 (`0.0.0.0:5555` / `127.0.0.1:5555`, hasta 8 clientes simultáneos) que reenvía bytes entre la red local del iPhone y nuevos streams `vsock 5555` hacia `adbd`.
+  - **Seguridad garantizada:** `AdbNetworkBridge` es transparente; **el propio `adbd` de Android ejecuta la autenticación criptográfica RSA** (`ADB_AUTH`), mostrando el diálogo de autorización de huella RSA en la pantalla de Android para cualquier ordenador nuevo en la red local.
+  - Por defecto en Andarium está **apagado en cada lanzamiento** (no persistente) y solo funciona con la app en primer plano y "Depuración USB" activa en Android.
+
+## 3. Capacidades operativas desde Windows sin recompilar IPA
+
+| Operación desde Windows | Cómo se logra en Andarium / Pixel Edition | Observaciones |
+| --- | --- | --- |
+| **Consultar registros de arranque** | Pantalla de inicio lento / Bug report (`SessionRecord`, `ConsoleReport`, `start.txt`, `BootRecordBinding`) + `adb shell dmesg` (con root). | `[VERIFIED]` Los fallos previos a `adbd` quedan registrados en los informes de sesión de la app iOS. |
+| **Obtener `logcat`** | `adb logcat -b all` vía `AdbNetworkBridge` en red Wi-Fi local. | `[VERIFIED]` Disponible en cuanto arranca `adbd` en init. |
+| **Shell interactiva y root** | `adb shell` (`su` si Magisk está activo y autorizado en la UI de Magisk). | `[VERIFIED]` Permite depurar SELinux (`avc: denied`), servicios y propiedades. |
+| **Instalar APKs / splits** | `adb install` / `adb install-multiple` o importador nativo de la app. | `[VERIFIED]` |
+| **Modificar configuraciones y archivos** | `adb push` / `adb pull`, `adb shell settings put`, `magisk` modules en `/data/adb/modules/`. | `[VERIFIED]` Cambios persistentes en `data.img` sin tocar el IPA. |
+| **Reiniciar Android sin reinstalar IPA** | `adb reboot` o apagado limpio (`poweroff`) -> vuelve a Home dentro del proceso iOS (`uml_emulator_release_guest`). | `[VERIFIED]` Un `reboot` en Android reinicia in-process bajo `KernariumRestartLoop`. |
+| **Recuperar sistema que no arranca** | Arranque con `safe_mode` (`androidboot.kernarium.safe_mode=1` desactiva módulos Magisk), modo Recovery (`misc` `boot-recovery`), o restaurar Snapshot APFS del perfil. | `[VERIFIED]` Reduce drásticamente el riesgo de inutilizar un perfil. |
+
+## 4. Propuesta para perfiles de desarrollo de Pixel Edition `[PROPOSED]`
+
+- Permitir marcar un perfil como **Perfil de desarrollo** (con consentimiento explícito del usuario):
+  1. Pasar propiedades de arranque o configuración inicial para tener **Depuración USB** habilitada desde los primeros arranques (o tras SetupWizard).
+  2. Ofrecer un interruptor específico de perfil (desactivado por defecto en producción) para **auto-iniciar `AdbNetworkBridge`** al entrar en sesión en ese perfil de desarrollo, mostrando un indicador visible constante (`ADB LAN: <IP>:5555`) y manteniendo **obligatoriamente** la autenticación RSA de `adbd` y la restricción estricta a la red local (nunca `adb_auth=0` en builds para iPhone ni exposición a internet).

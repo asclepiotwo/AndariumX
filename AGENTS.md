@@ -14,6 +14,13 @@ Todo agente debe leer primero [`docs/andariumx/AGENTS.md`](docs/andariumx/AGENTS
 
 En caso de conflicto, **las instrucciones de AndariumX prevalecen sobre las del proyecto original**. Está permitido modificar, sustituir, ampliar o reorganizar cualquier componente upstream cuando sea necesario para cumplir los objetivos de AndariumX (evitando modificaciones innecesarias y conservando todas las funcionalidades originales posibles). Esta prioridad no exime del cumplimiento de las licencias, las obligaciones legales ni las restricciones técnicas y de seguridad aplicables.
 
+### Política permanente de control de versiones (AndariumX)
+
+- Trabajar sobre la rama `develop` (o ramas `feature/*` / `fix/*` integradas en `develop`), manteniendo `main` intacta salvo autorización explícita.
+- Al finalizar cada fase o hito: (1) ejecutar las verificaciones correspondientes, (2) actualizar la documentación, (3) realizar los commits necesarios, (4) ejecutar `git push` a `origin/develop` (no requiere autorización adicional para pushes ordinarios a `develop`), (5) verificar sincronización con `origin/develop` y (6) incluir hash de commit y confirmación del push en el informe final.
+- Prohibido hacer `merge` a `main`, `force push`, reescribir historial o publicar releases sin autorización explícita.
+- **Repositorio público:** nunca subir credenciales, claves privadas, datos personales, IPAs originales/generados ni recursos externos cuya redistribución no esté autorizada.
+
 ---
 
 > **Nota sobre la guía original:** Las secciones siguientes proceden del repositorio original y se conservan como referencia técnica compatible en todo aquello que no contradiga la jerarquía de AndariumX.

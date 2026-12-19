@@ -1,0 +1,39 @@
+# Estrategia de pruebas y reducción de instalaciones (`TEST_STRATEGY.md`)
+
+**Leyenda de evidencias:** `[VERIFIED]`, `[INFERRED]`, `[PROPOSED]`, `[UNKNOWN]`, `[BLOCKED]`.
+
+---
+
+## 1. Pirámide de validación previa antes de generar o instalar un IPA
+
+1. **Análisis estático y políticas (Windows / Linux / macOS):**
+   - Lint y formato (`check-style`), políticas de licencias y portabilidad (`check-tooling` / `repository-environment-portability` / `repository-license-headers`).
+   - Verificación de catálogos de localización incluyendo español (`Andarium/scripts/localization.py`).
+2. **Pruebas unitarias Swift y C++ sin iPhone (CI `xcode-27`):**
+   - `swift test` en [`GuestHost/Core`](../../GuestHost/Core/Package.swift) y [`Andarium/AndariumCore`](../../Andarium/AndariumCore/Package.swift) (cubre perfiles `VirtualMachinesTests`, `Instance`, `ApkContainer`, `Adb`, `Root`, `Bluetooth`, `Clipboard`, `Speech`, `GuestKeyStore`).
+   - `cmake --workflow --preset check-unit` cuando se modifique C++/runtime.
+3. **Validación de imágenes, discos y manifiestos:**
+   - `android/lineage-24/tools/ubd-disk.py verify --hash` para integridad GPT/EROFS.
+   - `android/lineage-24/tools/verify-magisk-boot.py` para ramdisks `root/`.
+   - `Andarium/scripts/stage-system-image.py` para estructura completa de `andarium-system`.
+4. **Inspección de binarios e IPA antes de entregar:**
+   - Comprobar `Info.plist` (`CFBundleIdentifier = com.andariumx.app`, `CFBundleDisplayName = AndariumX`, `LSApplicationQueriesSchemes = [stikdebug]`).
+   - Comprobar `entitlements` embebidos con `codesign -d --entitlements :-` o `plutil`.
+   - Verificar ausencia de `FEXCore`, motor x86_64 (`check-no-fexcore.py`, `check-no-x86-engine.py`) y rutas privadas (`check-release-archive.py`).
+5. **UI / Flujos sin runtime en Simulador:**
+   - Esquema `AndariumPreview` en Simulador para validar pantallas en español, selector de sistemas/perfiles y alertas.
+
+## 2. Qué se actualiza sin reinstalar el IPA vs cuándo hay que recompilar
+
+| Tipo de cambio | Mecanismo sin reinstalar IPA | ¿Requiere recompilar IPA? |
+| --- | --- | --- |
+| **APKs de Google, launchers, apps normales o de usuario** | `adb install` / `adb install-multiple` vía `AdbNetworkBridge` o importador de la app. | **No** `[VERIFIED]` |
+| **Módulos Magisk, GApps systemless, `privapp-permissions`, overlays RRO, `build.prop` systemless** | `adb push` a `/data/adb/modules/` + reinicio in-process de Android (`adb reboot`). | **No** `[VERIFIED]` |
+| **Propiedades de runtime Android, flags `settings put`, SELinux en pruebas (`setenforce` si aplica en dev)** | `adb shell` directo. | **No** `[VERIFIED]` |
+| **Nueva imagen `system.img` / `partition-layout.json` de `Pixel Edition`** | **Posible tras Fase 2/3:** importar/actualizar carpeta en `Documents/` / Files -> `Library/Systems/pixel-edition/` desde la propia app AndariumX (requiere implementar el gestor de sistemas). | **No** (una vez implementado el soporte `Library/Systems/` en Fase 2/3) `[PROPOSED]` |
+| **Cambios en UI SwiftUI, `AndariumCore`, `GuestHost`, Bundle ID, entitlements, `AdbKeyStore`** | — | **Sí** `[VERIFIED]` |
+| **Cambios en motor C++ `darwin/`, `KRuntime_Android_6_18_4K`, kernel `6.18` o `UmlArm64Aot.framework`** | — | **Sí** `[VERIFIED]` |
+
+## 3. Regla de veracidad en pruebas
+
+- **`[VERIFIED]`** Toda prueba unitaria o de Simulador demuestra lógica o UI, **nunca** arranque real ni compatibilidad GPU/Metal/GApps en iOS físico. No se declarará una funcionalidad operativa en iPhone 17 Pro Max (`A3526`) hasta probarla en una sesión agrupada real sobre dispositivo y revisar los `logcat` / registros obtenidos.
