@@ -41,15 +41,24 @@
 
 Dado que el usuario autorizó reutilizar los artefactos precompilados de `Andarium-1.3-20.ipa`:
 
-### Ruta A — Compilación rápida con artefactos precompilados de `Andarium-1.3-20.ipa` *(Recomendada para Fase 2)* `[PROPOSED]`
-- **Qué hace:** Extrae de `Andarium-1.3-20.ipa` (proporcionado por el usuario mediante URL/almacenamiento privado temporal en `workflow_dispatch`, **nunca en Git**) los 5 `.framework` arm64 (`KRuntime_Android_6_18_4K`, `MesaEGL`, `MesaGallium`, `KosmicKrisp`, `UmlArm64Aot`) y el directorio `andarium-system/`.
-- Envuelve los frameworks en estructura `.xcframework` compatible con `project.xcproj` (`.build/kernarium-xcframeworks/`) y coloca `andarium-system` en `.build/andarium-system/`.
-- Compila los paquetes Swift (`AndariumCore`, `GuestHostCore`) y el esquema `Andarium` con `xcodebuild` (`CODE_SIGNING_ALLOWED=NO`) y empaqueta `Payload/AndariumX.app` en un `.ipa` sin firmar para SideStore.
-- **Ventajas:** No requiere compilar LLVM/Mesa/KosmicKrisp/kernel en cada build, reduce tiempo de ~40–60 min a pocos minutos y evita límites de caché.
+### Ruta A — Compilación rápida con artefactos precompilados de `Andarium-1.3-20.ipa` *(Recomendada para Fase 2)* `[VERIFIED]`/`[PROPOSED]`
+- **Fuente oficial pública verificada:** `https://github.com/imxieyi/Kernarium/releases/download/andarium-1.3/Andarium-1.3-20.ipa` (`1,274,099,672` bytes, SHA-256 `d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e`). `PREBUILT_IPA_URL` queda como override opcional.
+- **Qué hace:** Descarga y verifica tamaño + SHA-256 antes de extraer los 5 `.framework` arm64 (`KRuntime_Android_6_18_4K`, `MesaEGL`, `MesaGallium`, `KosmicKrisp`, `UmlArm64Aot`) y el directorio `andarium-system/`.
+- **Enlace sin headers ni módulos Swift/Clang `[VERIFIED]`:** Inspeccionado [`KernariumRuntimeLoader.mm`](../../GuestHost/Sources/KernariumRuntimeLoader.mm) y [`Andarium.xcodeproj/project.xcproj`](../../Andarium/Andarium.xcodeproj/project.xcproj): el target `Andarium` no enlaza estáticamente ni importa headers de los 5 `.framework`; los embebe en `Frameworks/` (o vía `embed-device-framework.sh`) y el loader carga `KRuntime_Android_6_18_4K` dinámicamente en tiempo de ejecución mediante `dlopen` (respaldado por `KernariumRuntime.h` en el propio repo). Por tanto, envolver los 5 `.framework` extraídos con `xcodebuild -create-xcframework` es técnicamente compatible con la compilación de Xcode.
+- Compila los paquetes Swift (`AndariumCore`, `GuestHostCore`) y el esquema `Andarium` con `xcodebuild` (`CODE_SIGNING_ALLOWED=NO`) y empaqueta `Payload/Andarium*.app` en un `.ipa` sin firmar para SideStore.
+- **Ventajas:** No requiere compilar LLVM/Mesa/KosmicKrisp/kernel en cada build, reduce el tiempo a pocos minutos y evita límites de caché.
 
-### Ruta B — Compilación completa desde fuente (`CMake + dependencies/prepare.sh`) *(Para cuando se modifique C++/runtime)* `[VERIFIED]`/`[PROPOSED]`
-- Ejecuta `dependencies/prepare.sh`, `cmake --preset kernarium-ios-device-android`, `package-ios-frameworks.sh --runtimes android`, `stage-system-image.py` y `xcodebuild`.
-- Necesitará caché agresiva (`actions/cache@v4`) para `.build/dependency-cache`, `.build/dependencies` y `DerivedData`, además de aportar el artefacto del kernel `android-6.18` y el release Android.
+### Comparativa `Debug` vs `Release` vs `AltStore` (JIT y AOT) `[VERIFIED]`
+- **`Debug`:** Según [`JitDebugger.swift`](../../Andarium/Andarium/Live/JitDebugger.swift#L26-L42), bajo `#if DEBUG` `JitDebugger.serves` exige `ANDARIUM_JIT_DEBUGGER=1` en el entorno de lanzamiento; sin esa variable, no ofrece JIT ni llama a StikDebug (pensado para ejecutar bajo Xcode/lldb sin bloquearse en `brk #0xf00d`).
+- **`Release`:** Habilita StikDebug/JIT por defecto (`serves` = true salvo `ANDARIUM_JIT_DEBUGGER=0`), mantiene AOT (`UmlArm64Aot`), optimización Swift `wholemodule`, gadgets, GPU, root y ADB. Además, las puertas de verificación de archivo en `project.xcproj:200-206` solo se ejecutan cuando `ACTION == install` (Archive), permitiendo `xcodebuild -configuration Release build` con `CODE_SIGNING_ALLOWED=NO`. Por ello **el workflow usa `Release` por defecto**.
+- **`AltStore` (`Config/AltStore.xcconfig`):** Incluye `Release` pero define `ALTSTORE` y `NO_JIT`, eliminando `JitDebugger`, `stikdebug` de `Info.plist`, las notas JIT y añadiendo `.pal` al Bundle ID. No adecuada para AndariumX con SideStore + StikDebug.
+
+### Ruta B — Compilación completa desde fuente (`CMake + dependencies/prepare.sh`) y artefactos `.tar.gz` oficiales `[VERIFIED]`
+Cuando en futuras fases sea necesario recompilar C++/kernel/AOT desde fuente, el release oficial de `imxieyi/Kernarium` (`andarium-1.3`) publica también los 3 paquetes de artefactos oficiales:
+1. **`android-6.18-arm64-4k-20261213-k61867r2-android-arm64.tar.gz`**: Kernel Android precompilado (`accepted-android-4k.env`). Se instala extrayéndolo bajo `.build/kernel/artifacts/` (`kernel/mainline-6.18/README.md`) antes de ejecutar `cmake --preset kernarium-ios-device-android`.
+2. **`lineage24-mainline6.18-4k-20261214-los24-r39.tar.gz`**: Release Android aceptado (`accepted-release.env`). Se valida e instala con `android/lineage-24/tools/install-release.py --source <dir_extraido>` en `.build/android/releases/` y se prepara para la app con `Andarium/scripts/stage-system-image.py`.
+3. **`lineage24-mainline6.18-4k-20261214-los24-r39-aot.tar.gz`**: Artefacto AOT aceptado (`accepted-aot.env`, blob v5). Se instala junto al release mediante `install-release.py --source <dir> --aot-artifact <dir_aot>` hacia `.build/android/aot/` y lo empaqueta `Kernarium/scripts/package-ios-frameworks.sh --runtimes android`.
+- Ruta B necesitará caché agresiva (`actions/cache@v4`) para `.build/dependency-cache`, `.build/dependencies` y `DerivedData`.
 
 ## 4. Tamaño, almacenamiento, cachés y problemas previsibles en GitHub Actions
 
@@ -57,13 +66,13 @@ Dado que el usuario autorizó reutilizar los artefactos precompilados de `Andari
 - **`[INFERRED]` Espacio en runner y límites de GitHub Actions:**
   - Los runners estándar macOS tienen espacio limitado (habitualmente ~14 GB libres en `/` o `/Users/runner`; comprobar espacio real con `df -h` en el primer `verify-env-and-tests`). En Ruta A se consume poco espacio (~4–5 GB incluyendo IPA temporal y DerivedData); en Ruta B con Mesa/LLVM hay que vigilar el disco libre.
   - **Caché:** El límite total de caché por repositorio público en GitHub Actions es **10 GB**. Para Ruta A basta cachear `DerivedData` / SwiftPM (< 1 GB).
-  - **Artefactos públicos y privacidad:** Un repositorio público expone los `actions/upload-artifact` a usuarios autenticados en GitHub. Por ello: (1) nunca incluir componentes propietarios de Google ni certificados en los artefactos de CI, y (2) usar retención mínima (`retention-days: 1` o descarga privada) incluso para los builds base de Fase 2.
-  - **Build phases de Release vs Debug:** En `project.xcproj:202-206`, la configuración `Release` ejecuta `scripts/check-embedded-artifacts.py` y `scripts/check-release-archive.py`, que fallarán si falta `accepted-release` o si cambia el hash del commit sin actualizar `.env`; inicialmente conviene validar `Debug` (`CODE_SIGNING_ALLOWED=NO`) o ajustar las puertas de verificación en Fase 2.
+  - **Artefactos públicos y retención:** En este proyecto público está autorizada la publicación de IPAs de desarrollo redistribuibles como artefactos de GitHub Actions con retención de **7 días** (sin secretos, claves privadas ni componentes de distribución restringida).
+  - **Build phases de Release vs Debug:** En `project.xcproj:200-206`, `check-embedded-artifacts.py` y `check-release-archive.py` solo corren si `ACTION == install` (Archive). En `build` normal con `Release` se compila sin disparar la puerta de Archive, mientras nuestros pasos explícitos en CI verifican `check-no-fexcore.py`, `check-no-x86-engine.py`, `check-no-aot-diagnostics.py`, `Info.plist`, entitlements, frameworks y `andarium-system/`.
 
 - **`[VERIFIED]` Verificación sobre `Andarium-1.3-20.ipa` oficial (`1,274,099,672` B, SHA-256 `d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e`):** Se ha comprobado directamente la estructura interna del IPA, confirmando que `Payload/Andarium.app/Frameworks/` contiene exactamente los 5 frameworks requeridos (`KRuntime_Android_6_18_4K.framework`, `MesaEGL.framework`, `MesaGallium.framework`, `KosmicKrisp.framework`, `UmlArm64Aot.framework`) y que `Payload/Andarium.app/andarium-system/` incluye la imagen completa `20261214-los24-r39` con `root/`, coincidiendo 1:1 con lo que espera el workflow `.github/workflows/build-andariumx-ios.yml`.
 
 ## 5. Workflow preparado en `.github/workflows/build-andariumx-ios.yml`
 
-Se ha preparado (sin ejecutar todavía) un workflow con `workflow_dispatch` sobre `runs-on: xcode-27` con dos modos:
-- `verify-env-and-tests`: comprueba versiones de Xcode/SDK/CMake/Ninja/Python, espacio libre en disco, ejecuta `swift test` de `GuestHostCore` y `AndariumCore` y valida scripts de política. No requiere IPA ni recursos externos.
-- `build-unsigned-ipa-prebuilt`: toma el IPA oficial autorizado desde un parámetro secreto/privado (`PREBUILT_IPA_URL` en Secrets de GitHub, nunca en el YAML), extrae los frameworks y `andarium-system` en `.build/`, compila la app iOS sin firmar y genera el `.ipa` sin firmar para SideStore.
+Configurado con `workflow_dispatch` sobre `runs-on: xcode-27`:
+- `build-unsigned-ipa-prebuilt` *(por defecto, `Release`)*: descarga `Andarium-1.3-20.ipa` desde la URL oficial pública (o `PREBUILT_IPA_URL` opcional), valida tamaño `1274099672` B y SHA-256, extrae y envuelve los 5 `.xcframework` y `andarium-system/`, ejecuta `localization.py check` + `swift test`, compila con `xcodebuild`, valida `Info.plist`/entitlements/frameworks/binarios/recursos Android, empaqueta el `.ipa` sin firmar + `.sha256` + `BUILD_INFO.txt` y lo publica como artefacto con retención de 7 días.
+- `verify-env-and-tests`: verifica únicamente runner, herramientas, `localization.py check` y `swift test` de `GuestHostCore` y `AndariumCore`.

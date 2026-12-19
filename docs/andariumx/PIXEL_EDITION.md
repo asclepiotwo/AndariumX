@@ -2,9 +2,11 @@
 
 **Pixel Edition** es el sistema Android personalizado de AndariumX orientado a reproducir la experiencia de software y entorno de un **Google Pixel 10 Pro** dentro de los límites técnicos reales de Kernarium en iPhone.
 
-## 1. Base técnica inicial
+## 1. Base técnica inicial y objetivo definitivo
 
-- **Punto de partida:** el sistema `lineage_andarium` (LineageOS 24 / Android 17) de Andarium modificado progresivamente.
+- **Punto de partida:** el sistema `lineage_andarium` (LineageOS 24 / Android 17) de Andarium modificado progresivamente mediante **Estrategia D (Híbrida)** ([`ADR-009`](DECISIONS.md)).
+- **Rol temporal de Magisk systemless:** Magisk systemless es una herramienta inicial para desarrollar, probar y modificar Pixel Edition rápidamente sin recompilar el IPA en cada cambio. **El objetivo definitivo NO es distribuir simplemente Andarium Original con un módulo Magisk o un launcher distinto**, sino evolucionar hacia un sistema **Pixel Edition** diferenciado, con sus propios componentes auténticos de Google, imágenes, configuraciones, servicios y actualizaciones.
+- **Independencia futura de root:** En fases posteriores se investigará la posibilidad de que Pixel Edition funcione sin depender obligatoriamente de root, manteniendo root como opción para desarrollo y para el usuario.
 - **Criterio de seguridad:** no sustituir componentes críticos (kernel, HALs `virtio`/vsock de cámara, audio, gráficos Mesa/Venus, sensores, input o almacenamiento) sin verificar dependencias y compatibilidad.
 - **Alternativas:** si en el futuro se demuestra que otra base compatible con Android 17 + kernel Kernarium ofrece mejor resultado, se evaluará en [`DECISIONS.md`](DECISIONS.md) antes de migrar.
 

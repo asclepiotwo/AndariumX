@@ -6,20 +6,25 @@ on:
       mode:
         description: "Execution mode"
         type: choice
-        default: verify-env-and-tests
+        default: build-unsigned-ipa-prebuilt
         options:
-          - verify-env-and-tests
           - build-unsigned-ipa-prebuilt
+          - verify-env-and-tests
       configuration:
-        description: "Xcode build configuration"
+        description: "Xcode build configuration (Release keeps StikDebug JIT enabled by default)"
         type: choice
-        default: Debug
+        default: Release
         options:
-          - Debug
           - Release
+          - Debug
 
 permissions:
   contents: read
+
+env:
+  OFFICIAL_IPA_URL: "https://github.com/imxieyi/Kernarium/releases/download/andarium-1.3/Andarium-1.3-20.ipa"
+  OFFICIAL_IPA_SIZE: "1274099672"
+  OFFICIAL_IPA_SHA256: "d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e"
 
 jobs:
   andariumx-ci:
@@ -63,26 +68,33 @@ jobs:
           swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost
           swift test --package-path Andarium/AndariumCore --scratch-path .build/swiftpm-cache/andariumcore
 
-      - name: Stage prebuilt frameworks and system image from authorized IPA
+      - name: Download, verify, and stage prebuilt components from official Andarium 1.3 IPA
         if: inputs.mode == 'build-unsigned-ipa-prebuilt'
         env:
           PREBUILT_IPA_URL: ${{ secrets.PREBUILT_IPA_URL }}
         run: |
           set -euo pipefail
-          if [ -z "${PREBUILT_IPA_URL:-}" ]; then
-            echo "ERROR: PREBUILT_IPA_URL secret is not set. Provide a private authorized URL to Andarium-1.3-20.ipa in repository secrets." >&2
-            exit 1
-          fi
-
+          SOURCE_URL="${PREBUILT_IPA_URL:-$OFFICIAL_IPA_URL}"
           WORK_DIR="$(mktemp -d)"
           trap 'rm -rf "$WORK_DIR"' EXIT
 
-          curl -fsSL --retry 3 -o "$WORK_DIR/upstream.ipa" "$PREBUILT_IPA_URL"
-          unzip -q "$WORK_DIR/upstream.ipa" -d "$WORK_DIR/unpacked"
+          echo "Downloading reference IPA..."
+          curl -fSL --retry 3 -o "$WORK_DIR/reference.ipa" "$SOURCE_URL"
 
+          ACTUAL_SIZE=$(stat -f%z "$WORK_DIR/reference.ipa")
+          ACTUAL_SHA256=$(shasum -a 256 "$WORK_DIR/reference.ipa" | awk '{print $1}')
+          echo "Reference IPA size:   $ACTUAL_SIZE (expected $OFFICIAL_IPA_SIZE)"
+          echo "Reference IPA sha256: $ACTUAL_SHA256 (expected $OFFICIAL_IPA_SHA256)"
+
+          if [ "$ACTUAL_SIZE" != "$OFFICIAL_IPA_SIZE" ] || [ "$ACTUAL_SHA256" != "$OFFICIAL_IPA_SHA256" ]; then
+            echo "ERROR: Reference IPA verification failed (size or SHA-256 mismatch). Aborting." >&2
+            exit 1
+          fi
+
+          unzip -q "$WORK_DIR/reference.ipa" -d "$WORK_DIR/unpacked"
           APP_DIR=$(find "$WORK_DIR/unpacked/Payload" -maxdepth 1 -name '*.app' -print -quit)
           if [ -z "$APP_DIR" ]; then
-            echo "ERROR: Could not locate Payload/*.app inside IPA." >&2
+            echo "ERROR: Could not locate Payload/*.app inside reference IPA." >&2
             exit 1
           fi
 
@@ -90,18 +102,17 @@ jobs:
           mkdir -p .build/kernarium-xcframeworks
 
           for fw in KRuntime_Android_6_18_4K MesaEGL MesaGallium KosmicKrisp UmlArm64Aot; do
-            if [ -d "$APP_DIR/Frameworks/$fw.framework" ]; then
-              xcodebuild -create-xcframework \
-                -framework "$APP_DIR/Frameworks/$fw.framework" \
-                -output ".build/kernarium-xcframeworks/$fw.xcframework"
-            elif [ "$fw" != "UmlArm64Aot" ]; then
-              echo "ERROR: Required framework $fw.framework not found in IPA." >&2
+            if [ ! -d "$APP_DIR/Frameworks/$fw.framework" ]; then
+              echo "ERROR: Required framework $fw.framework not found in reference IPA." >&2
               exit 1
             fi
+            xcodebuild -create-xcframework \
+              -framework "$APP_DIR/Frameworks/$fw.framework" \
+              -output ".build/kernarium-xcframeworks/$fw.xcframework"
           done
 
           if [ ! -d "$APP_DIR/andarium-system" ]; then
-            echo "ERROR: andarium-system directory not found inside IPA." >&2
+            echo "ERROR: andarium-system directory not found inside reference IPA." >&2
             exit 1
           fi
           cp -R "$APP_DIR/andarium-system" .build/andarium-system
@@ -124,31 +135,108 @@ jobs:
             DEVELOPMENT_TEAM="" \
             build
 
-      - name: Package unsigned IPA for SideStore
+      - name: Verify built app bundle, frameworks, binaries, and Android resources
         if: inputs.mode == 'build-unsigned-ipa-prebuilt'
         run: |
           set -euo pipefail
-          APP_PATH=".build/xcode-out/DerivedData/Build/Products/${{ inputs.configuration }}-iphoneos/Andarium.app"
-          if [ ! -d "$APP_PATH" ]; then
-            APP_PATH=$(find .build/xcode-out/DerivedData/Build/Products -maxdepth 3 -name 'Andarium*.app' -print -quit)
-          fi
+          APP_PATH=$(find .build/xcode-out/DerivedData/Build/Products -maxdepth 3 -name 'Andarium*.app' -print -quit)
           if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
             echo "ERROR: Built .app bundle not found." >&2
             exit 1
           fi
+          echo "Built app: $APP_PATH"
 
+          echo "--- Info.plist checks ---"
+          plutil -p "$APP_PATH/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleDisplayName|CFBundleShortVersionString|CFBundleVersion|LSMinimumSystemVersion|stikdebug' || true
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist"
+
+          if ! /usr/libexec/PlistBuddy -c "Print :LSApplicationQueriesSchemes" "$APP_PATH/Info.plist" | grep -q "stikdebug"; then
+            echo "ERROR: stikdebug missing from LSApplicationQueriesSchemes (JIT support check failed)." >&2
+            exit 1
+          fi
+
+          echo "--- Entitlements declaration ---"
+          plutil -p Andarium/Config/Andarium.entitlements
+
+          echo "--- Embedded Frameworks check ---"
+          for fw in KRuntime_Android_6_18_4K MesaEGL MesaGallium KosmicKrisp UmlArm64Aot; do
+            if [ ! -d "$APP_PATH/Frameworks/$fw.framework" ]; then
+              echo "ERROR: Missing embedded framework $fw.framework in built app." >&2
+              exit 1
+            fi
+          done
+          ls -lh "$APP_PATH/Frameworks"
+
+          echo "--- Android resources check ---"
+          for rel in \
+            andarium-system/release-manifest.json \
+            andarium-system/boot/kernel-command-line.txt \
+            andarium-system/guest/partition-layout.json \
+            andarium-system/guest/system.img \
+            andarium-system/root/init_boot-magisk.img \
+            andarium-system/root/Magisk-v31.1.apk; do
+            if [ ! -f "$APP_PATH/$rel" ]; then
+              echo "ERROR: Missing Android resource $rel in built app." >&2
+              exit 1
+            fi
+          done
+
+          echo "--- Binary hygiene checks ---"
+          python3 -B scripts/check-no-fexcore.py "$APP_PATH"
+          python3 -B scripts/check-no-x86-engine.py "$APP_PATH"
+          python3 -B scripts/check-no-aot-diagnostics.py "$APP_PATH"
+
+      - name: Package unsigned IPA and build metadata
+        if: inputs.mode == 'build-unsigned-ipa-prebuilt'
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find .build/xcode-out/DerivedData/Build/Products -maxdepth 3 -name 'Andarium*.app' -print -quit)
+          APP_BUNDLE_NAME=$(basename "$APP_PATH")
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist")
+          APP_DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist" 2>/dev/null || echo "$APP_BUNDLE_NAME")
+          MARKETING_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist")
+          BUILD_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist")
+          SHORT_SHA="${GITHUB_SHA::9}"
+
+          rm -rf .build/ipa-staging .build/artifacts
           mkdir -p .build/ipa-staging/Payload .build/artifacts
           cp -R "$APP_PATH" .build/ipa-staging/Payload/
-          SHORT_SHA="${GITHUB_SHA::9}"
-          IPA_NAME="AndariumX-prebuilt-${{ inputs.configuration }}-${SHORT_SHA}-unsigned.ipa"
-          (cd .build/ipa-staging && zip -qry "../../.build/artifacts/$IPA_NAME" Payload)
-          shasum -a 256 ".build/artifacts/$IPA_NAME" > ".build/artifacts/$IPA_NAME.sha256"
-          ls -lh .build/artifacts
 
-      - name: Upload unsigned IPA artifact (short retention)
+          IPA_NAME="AndariumX-ref-${{ inputs.configuration }}-${MARKETING_VER}-${BUILD_VER}-${SHORT_SHA}-unsigned.ipa"
+          (cd .build/ipa-staging && zip -qry "../../.build/artifacts/$IPA_NAME" Payload)
+          IPA_SHA256=$(shasum -a 256 ".build/artifacts/$IPA_NAME" | awk '{print $1}')
+          IPA_SIZE=$(stat -f%z ".build/artifacts/$IPA_NAME")
+          echo "$IPA_SHA256  $IPA_NAME" > ".build/artifacts/$IPA_NAME.sha256"
+
+          printf '%s\n' \
+            "Project: AndariumX" \
+            "App Display Name: $APP_DISPLAY_NAME" \
+            "Bundle Identifier: $BUNDLE_ID" \
+            "Version: $MARKETING_VER ($BUILD_VER)" \
+            "Configuration: ${{ inputs.configuration }}" \
+            "Commit: $GITHUB_SHA" \
+            "Branch: $GITHUB_REF_NAME" \
+            "Workflow Run: $GITHUB_RUN_ID ($GITHUB_RUN_NUMBER)" \
+            "IPA File: $IPA_NAME" \
+            "IPA Size (bytes): $IPA_SIZE" \
+            "IPA SHA-256: $IPA_SHA256" \
+            "Reference Prebuilt Source SHA-256: $OFFICIAL_IPA_SHA256" \
+            "" \
+            "Installation notes (SideStore):" \
+            "1. Download and unzip the GitHub Actions artifact to obtain the .ipa file." \
+            "2. Open SideStore on your iPhone and import the .ipa file." \
+            "3. SideStore with a free Apple ID may append your Team ID to CFBundleIdentifier and omit unsupported entitlements (e.g. Extended Virtual Addressing)." \
+            > ".build/artifacts/BUILD_INFO.txt"
+
+          ls -lh .build/artifacts
+          cat ".build/artifacts/BUILD_INFO.txt"
+
+      - name: Upload unsigned IPA artifact (7-day retention)
         if: inputs.mode == 'build-unsigned-ipa-prebuilt'
         uses: actions/upload-artifact@v4
         with:
-          name: andariumx-unsigned-ipa-${{ inputs.configuration }}-${{ github.run_number }}
+          name: andariumx-ipa-${{ inputs.configuration }}-${{ github.run_number }}
           path: .build/artifacts/
-          retention-days: 1
+          retention-days: 7

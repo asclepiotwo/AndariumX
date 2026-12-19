@@ -56,15 +56,22 @@
 
 ## ADR-008: Compilación rápida en CI (`xcode-27`) reutilizando artefactos precompilados de `Andarium-1.3-20.ipa`
 - **Fecha:** 2026-12-19
-- **Estado:** Aceptada (workflow preparado en Fase 1; primera ejecución en Fase 2)
-- **Contexto:** El repositorio no incluye los binarios precompilados (`accepted-release.env`, kernel `android-6.18`, AOT, Mesa/KosmicKrisp) y el propietario autorizó reutilizar `Andarium-1.3-20.ipa` como fuente local/privada, además de usar SideStore con Apple ID gratuita.
-- **Decisión:** Preparar [`.github/workflows/build-andariumx-ios.yml`](../../.github/workflows/build-andariumx-ios.yml) con `workflow_dispatch` en `runs-on: xcode-27`, soportando verificación ligera (`verify-env-and-tests`) y compilación sin firma (`build-unsigned-ipa-prebuilt`) alimentada por secreto privado temporal (`PREBUILT_IPA_URL`) fuera de Git, empaquetando un `.ipa` sin firmar para SideStore.
-- **Alternativas descartadas:** Recompilar todo LLVM/Mesa/kernel/AOSP en cada build inicial (altísimo tiempo de ejecución y riesgo de desbordar disco/caché de 10 GB del runner).
-- **Consecuencias:** Permite iterar rápidamente sobre la app iOS (`AndariumCore`, UI, identidad `com.andariumx.app`, gestor multi-sistema) reservando la compilación C++/kernel completa solo para cuando sea estrictamente necesaria.
+- **Estado:** Aceptada (actualizada en Fase 2)
+- **Contexto:** El repositorio no incluye los binarios precompilados (`accepted-release.env`, kernel `android-6.18`, AOT, Mesa/KosmicKrisp). El propietario autorizó reutilizar `Andarium-1.3-20.ipa` y el IPA oficial es públicamente descargable en GitHub Releases (`imxieyi/Kernarium` `andarium-1.3`, `1,274,099,672` bytes, SHA-256 `d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e`).
+- **Decisión:** Configurar [`.github/workflows/build-andariumx-ios.yml`](../../.github/workflows/build-andariumx-ios.yml) con `workflow_dispatch` en `runs-on: xcode-27`, descargando por defecto la URL oficial pública del IPA de referencia y verificando obligatoriamente su tamaño y SHA-256 antes de extraer nada (`PREBUILT_IPA_URL` permanece opcional). Publicar los IPA de desarrollo redistribuibles como artefactos de GitHub Actions con retención de 7 días.
+- **Alternativas descartadas:** Exigir secreto privado obligatorio o recompilar todo LLVM/Mesa/kernel/AOSP en cada build inicial.
+- **Consecuencias:** Cualquier build de referencia o de desarrollo en `xcode-27` es reproducible y verificada por hash sin depender de almacenamiento externo privado.
 
-## ADR-009: Estrategia híbrida (Estrategia D) para Pixel Edition *(Propuesta)*
+## ADR-009: Estrategia híbrida (Estrategia D) para Pixel Edition
 - **Fecha:** 2026-12-19
-- **Estado:** Propuesta (pendiente de aprobación del usuario al cierre de Fase 1)
+- **Estado:** Aceptada (aprobada al inicio de Fase 2)
 - **Contexto:** Adaptar una imagen de fábrica de Pixel 10 Pro (Estrategia A) es incompatible con el contrato de 2 discos, kernel UML `6.18.67` y HALs Virtio/Mesa de Kernarium; usar una GSI (Estrategia B) rompería las 35 series de parches (`p0001`–`p0037`).
-- **Decisión propuesta:** Adoptar la **Estrategia D (Híbrida)** documentada en [`PIXEL_FEASIBILITY.md`](PIXEL_FEASIBILITY.md): mantener la base Android de Andarium (`lineage_andarium`) y aplicar en una primera etapa overlays systemless vía Magisk (`init_boot-magisk.img`) + módulos/GApps/propiedades iterables por ADB inalámbrico, evolucionando posteriormente a una imagen derivada en `Library/Systems/pixel-edition/` si los cambios estructurales lo exigen.
-- **Consecuencias:** Máxima probabilidad de arranque, conservación de HALs Virtio/gráficos y preservación parcial de AOT mientras `system.img` base permanezca intacto.
+- **Decisión:** Adoptar la **Estrategia D (Híbrida)** documentada en [`PIXEL_FEASIBILITY.md`](PIXEL_FEASIBILITY.md): iniciar con la base Android de Andarium + Magisk systemless como herramienta rápida de desarrollo/pruebas, y evolucionar hacia un sistema **Pixel Edition** diferenciado con sus propios componentes auténticos de Google, imágenes (`Library/Systems/pixel-edition/`), configuraciones, servicios y actualizaciones, investigando posteriormente el funcionamiento sin depender obligatoriamente de root (manteniendo root como opción).
+- **Consecuencias:** Máxima probabilidad de arranque, iteración rápida vía ADB, conservación de HALs Virtio/gráficos y camino claro hacia un sistema Pixel propio e independiente.
+
+## ADR-010: Política de proyecto público y publicación de artefactos de desarrollo
+- **Fecha:** 2026-12-19
+- **Estado:** Aceptada
+- **Contexto:** `asclepiotwo/AndariumX` es un repositorio público en GitHub.
+- **Decisión:** Autorizar la publicación de código, documentación, workflows, resultados de pruebas sin datos privados, IPAs de desarrollo redistribuibles y artefactos ordinarios de GitHub Actions (retención 7 días), manteniendo prohibida la publicación de secretos, credenciales, claves privadas, datos personales, logs sin anonimizar, releases oficiales sin autorización y componentes cuya redistribución no esté autorizada.
+- **Consecuencias:** Transparencia total del desarrollo y descarga directa de artefactos de prueba desde GitHub Actions.

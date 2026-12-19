@@ -1,7 +1,7 @@
 # Estado del proyecto — AndariumX
 
 **Última actualización:** 2026-12-19  
-**Fase actual:** Fase 1 — Auditoría técnica exhaustiva y preparación CI (completada, en espera de aprobación del usuario para iniciar Fase 2).  
+**Fase actual:** Fase 2 autorizada — **Hito 2A (Compilación de referencia en GitHub Actions)**: preparado y subido a `origin/develop`, pendiente de cambio de rama predeterminada a `develop` en GitHub y primera ejecución manual en `xcode-27`.  
 **Rama activa:** `develop` (sincronizada con `origin/develop`; `main` intacta en `44ad76c2b`).
 
 ## Entorno confirmado del propietario
@@ -17,18 +17,19 @@
 | Área | Estado | Notas |
 | --- | --- | --- |
 | Fase 0 — Inicialización, `.gitignore`, jerarquía de autoridad (`ADR-006`) y push inicial | **Completado** | `origin/develop` sincronizada; política permanente de control de versiones documentada. |
-| Fase 1 — Auditoría técnica exhaustiva (12 documentos en `docs/andariumx/`) | **Completado** | Cubre arquitectura, Android 17/EROFS, viabilidad Pixel, hardware virtual, GApps, matriz de funciones, perfiles, root/ADB, compilación, pruebas, recursos y riesgos. |
-| Fase 1 — Workflow GitHub Actions (`xcode-27`, `workflow_dispatch`) | **Preparado (sin ejecutar)** | Creado [`.github/workflows/build-andariumx-ios.yml`](../../.github/workflows/build-andariumx-ios.yml). Primera ejecución/compilación reservada para Fase 2. |
-| Identidad `AndariumX` (`com.andariumx.app`) | **Pendiente (Fase 2)** | Auditada al detalle en [`BUILD_AUDIT.md`](BUILD_AUDIT.md); sin cambios aplicados todavía en el código/Xcode. |
-| Gestión multi-sistema y perfiles vinculados | **Pendiente (Fase 2–3)** | Arquitectura conceptual en [`SYSTEM_PROFILE_ARCHITECTURE.md`](SYSTEM_PROFILE_ARCHITECTURE.md). |
-| Primer arranque de `Pixel Edition` y GApps | **Pendiente (Fases 3–5)** | Estrategia híbrida recomendada en [`PIXEL_FEASIBILITY.md`](PIXEL_FEASIBILITY.md). |
+| Fase 1 — Auditoría técnica exhaustiva (12 documentos en `docs/andariumx/`) | **Completado y aprobado** | `ADR-009` (Estrategia D híbrida) y política pública (`ADR-010`) aprobadas. |
+| Fase 2 / Hito 2A — Workflow CI de compilación de referencia (`xcode-27`) | **Preparado, listo para ejecutar** | [`.github/workflows/build-andariumx-ios.yml`](../../.github/workflows/build-andariumx-ios.yml) usa URL oficial pública + SHA-256 + `Release` (conserva JIT/AOT) + artefacto 7 días. |
+| Fase 2 / Hito 2B — Identidad `AndariumX` (`com.andariumx.app`) | **Siguiente tras Hito 2A** | Se aplicará tras validar la compilación de referencia en `xcode-27`. |
+| Fase 2 / Hito 2C — Fundamentos multisistema y aislamiento | **Pendiente (tras Hito 2B)** | `SystemDescriptor`, `SystemCatalog`, `systemID` en perfiles y tests unitarios. |
+| Fase 2 / Hito 2D — IPA final AndariumX para SideStore + prueba física | **Pendiente (fin de Fase 2)** | Generación tras Hito 2C + lista ordenada de pruebas en iPhone 17 Pro Max (`A3526`). |
+| Fases 3–5 — `Pixel Edition` arranque, root/ADB y GApps | **Pendiente (tras Fase 2)** | No iniciar sin autorización explícita al cierre de Fase 2. |
 
 ## Pruebas realizadas hasta la fecha
 
-- Auditoría estática sobre el árbol fuente, scripts de build, `project.xcproj`, `AndariumCore`, `GuestHost`, `Kernarium` y `android/lineage-24`.
-- **No se han ejecutado compilaciones en Xcode/CMake ni pruebas en Simulador o iPhone físico** todavía (la compilación funcional comienza en Fase 2 tras aprobación).
+- Auditoría estática, verificación de metadatos de `Andarium-1.3-20.ipa` y ejecución en Windows de `python -B Andarium/scripts/localization.py check` (en verde).
+- **Pendiente de primera ejecución real en GitHub Actions (`xcode-27`):** `swift test` (`GuestHostCore`, `AndariumCore`), `xcodebuild` y checks de binario sobre el `.app` construido.
 
-## Bloqueos / Dependencias externas para iniciar Fase 2
+## Bloqueos / Acciones requeridas para ejecutar Hito 2A
 
-1. **Aprobación explícita del usuario** de las decisiones propuestas en el informe de Fase 1 (especialmente Estrategia D Híbrida para Pixel Edition y flujo de compilación rápida en `xcode-27`).
-2. **Provisión privada de `Andarium-1.3-20.ipa` para CI** (por ejemplo mediante secreto `PREBUILT_IPA_URL` apuntando a una ubicación privada accesible temporalmente por el runner) cuando se autorice ejecutar la primera build de Fase 2. Ver [`REQUIRED_RESOURCES.md`](REQUIRED_RESOURCES.md).
+1. **Establecer `develop` como rama predeterminada en GitHub** (o autenticar `gh` CLI) para habilitar el botón **Run workflow** en Actions sobre `develop` (sin modificar `main`).
+2. **Confirmación de RAM máxima y JIT en el Andarium 1.3 original del propietario:** recomendada para las pruebas físicas de Hito 2D (no bloquea los hitos de compilación 2A–2C).

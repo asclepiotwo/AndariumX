@@ -6,7 +6,7 @@
 
 - **REQ-RES-02 (Entorno real):** **Recibido** — Windows (host), iPhone 17 Pro Max (`A3526`, `iOS 27.3 RC`), SideStore con cuenta Apple gratuita.
 - **REQ-RES-03 (GitHub Actions):** **Recibido** — Repositorio público (`asclepiotwo/AndariumX`), autorizado preparar workflow `workflow_dispatch` en `xcode-27`.
-- **REQ-RES-01 (`Andarium-1.3-20.ipa`):** **Autorizado** — El propietario dispone del IPA localmente y autoriza reutilizar sus componentes precompilados sin subirlo a Git. **Pendiente de entrega privada temporal** (p. ej. `PREBUILT_IPA_URL` en GitHub Secrets) para ejecutar la primera build en Fase 2.
+- **REQ-RES-01 (`Andarium-1.3-20.ipa`):** **Resuelto** — Autorizado, verificado localmente (`1,274,099,672` B, SHA-256 `d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e`) y configurado por defecto en CI usando su URL pública oficial en GitHub Releases de `imxieyi/Kernarium`. No requiere `PREBUILT_IPA_URL` obligatorio.
 
 ## 2. Recursos futuros pendientes (Fases 3–5)
 
