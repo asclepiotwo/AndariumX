@@ -75,7 +75,10 @@ nonisolated struct SendFeedbackAttachment: Identifiable, Hashable, Sendable {
     /// The type the composer is told the file has.
     var mimeType: String {
         let ext = (fileName as NSString).pathExtension.lowercased()
-        return UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream"
+        if let preferred = UTType(filenameExtension: ext)?.preferredMIMEType {
+            return preferred
+        }
+        return ext == "apk" ? "application/vnd.android.package-archive" : "application/octet-stream"
     }
 
     /// The file's bytes for the composer, mapped: its pages are read as the
