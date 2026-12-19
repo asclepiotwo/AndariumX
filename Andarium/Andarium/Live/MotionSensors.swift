@@ -3,6 +3,7 @@
 import AndariumCore
 import CoreMotion
 import Foundation
+import ObjectiveC.runtime
 import os
 
 private nonisolated struct MotionConnector: GuestStreamOpener {
@@ -279,7 +280,7 @@ private final class CoreMotionDevice: MotionDevice, @unchecked Sendable {
             magnetometer: manager.isMagnetometerAvailable, deviceMotion: manager.isDeviceMotionAvailable,
             northFrame: { CMMotionManager.availableAttitudeReferenceFrames().contains(.xMagneticNorthZVertical) },
             authorization: {
-                if #available(iOS 27.2, *) { return CMMotionManager.authorizationStatus }
+                if #available(iOS 27.2, *) { return Self.motionManagerAuthorizationStatus() }
                 return nil
             })
         // Once, so that a tester's log says whether this iOS states a motion
@@ -289,6 +290,14 @@ private final class CoreMotionDevice: MotionDevice, @unchecked Sendable {
                 + "motion permission \(CompassSource.name(assessment.permission)): offered \(assessment.available)")
         }
         return assessment.available
+    }
+
+    private nonisolated static func motionManagerAuthorizationStatus() -> CMAuthorizationStatus? {
+        let selector = NSSelectorFromString("authorizationStatus")
+        guard let method = class_getClassMethod(CMMotionManager.self, selector) else { return nil }
+        typealias Getter = @convention(c) (AnyClass, Selector) -> Int
+        let rawValue = unsafeBitCast(method_getImplementation(method), to: Getter.self)(CMMotionManager.self, selector)
+        return CMAuthorizationStatus(rawValue: rawValue)
     }
 
     func start(
