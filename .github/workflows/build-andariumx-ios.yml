@@ -65,8 +65,8 @@ jobs:
       - name: Run Swift package unit tests (GuestHostCore & AndariumCore)
         run: |
           set -euo pipefail
-          swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost
-          swift test --package-path Andarium/AndariumCore --scratch-path .build/swiftpm-cache/andariumcore
+          swift test --no-parallel --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost
+          swift test --no-parallel --package-path Andarium/AndariumCore --scratch-path .build/swiftpm-cache/andariumcore
 
       - name: Download, verify, and stage prebuilt components from official Andarium 1.3 IPA
         if: inputs.mode == 'build-unsigned-ipa-prebuilt'
