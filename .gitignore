@@ -67,3 +67,27 @@ CMakeUserPresets.json
 # Deckarium is its own repository, checked out here when present. It is nested
 # at its old place, so one checkout of this repository serves every app.
 /Deckarium/
+
+# AndariumX local artifacts, packages and secrets
+# Note: *.env is intentionally NOT ignored because upstream tracks *.env metadata files.
+*.ipa
+*.xcarchive/
+*.apk
+*.apks
+*.xapk
+*.apkm
+*.kern/
+*.p12
+*.mobileprovision
+*.cer
+*.pem
+*.key
+*.keystore
+*.jks
+.env
+.env.local
+/resources/
+/local-artifacts/
+/gapps/
+/roms/
+/firmware/

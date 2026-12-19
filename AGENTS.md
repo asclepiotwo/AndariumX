@@ -1,5 +1,11 @@
 # Repository agent guide
 
+> **AndariumX fork:** Este repositorio corresponde a **AndariumX** (basado en
+> Kernarium/Andarium). Todo agente debe leer primero
+> [`docs/andariumx/AGENTS.md`](docs/andariumx/AGENTS.md) y
+> [`docs/andariumx/PROJECT_STATUS.md`](docs/andariumx/PROJECT_STATUS.md) antes
+> de actuar, manteniendo vigentes todas las reglas originales siguientes.
+
 This file applies to the whole repository. A nested `AGENTS.md` may add or
 override rules for its subtree. Direct user instructions take precedence.
 

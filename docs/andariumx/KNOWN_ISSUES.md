@@ -1,0 +1,18 @@
+# Problemas conocidos, limitaciones e incertidumbres — AndariumX
+
+## 1. Limitaciones técnicas verificadas de la base actual
+
+1. **Un único sistema empaquetado por app:** Andarium 1.3 asume un solo sistema Android en `.build/andarium-system` / `guest/system.img`. Soportar `Andarium OS`, `Pixel Edition` y futuros sistemas requiere ampliar `AndariumCore`, `LiveRuntime` y los scripts de staging.
+2. **Particiones EROFS de solo lectura y tamaño fijo (`ubd0r`):** `system`, `system_ext`, `product`, `vendor` y `odm` usan EROFS comprimido con Zstd dentro de un `system.img` de solo lectura. No se pueden modificar directamente desde Android en caliente sin overlays de Magisk (systemless) o reconstrucción de `system.img` en Linux/CI.
+3. **Acoplamiento del blob AOT (`UmlArm64Aot.framework`):** El framework AOT verifica el `release_id`, `manifest SHA-256` y cada página de código ejecutable por SHA-256. Cualquier modificación a `system.img` en `Pixel Edition` invalidará el AOT de `Andarium 1.3` salvo que se desactive AOT para `Pixel Edition` (`android_aot_disabled`) o se regenere su propio artefacto AOT.
+4. **Restricciones de sideloading con Apple ID gratuita:** El runner `increased-memory-limit` y `extended-virtual-addressing` condicionan cuánta RAM puede asignar el guest (sin Extended Virtual Addressing, el máximo cae a `1536 MiB`). Además, SideStore/AltStore reescriben el Bundle ID según la cuenta firmante.
+5. **Un solo invitado por proceso:** Cambiar de sistema o de perfil requiere cerrar y reabrir AndariumX (`AndariumProcess`), no es un cambio en caliente sin reinicio de proceso.
+6. **Hardware ausente en Android 17 de Andarium:** No hay telefonía móvil real, NFC, UWB, Trusty, hardware biométrico ni Play Integrity respaldado por hardware.
+
+## 2. Incertidumbres abiertas (pendientes de investigar en Fases 1–4)
+
+- **Disponibilidad y consumo real de `xcode-27` en el fork:** El runner `xcode-27` (macOS 27 Apple Silicon) figura como GA en GitHub Actions; en repositorios públicos los runners estándar macOS son gratuitos, pero en repositorios privados tienen coste por minuto (~$0.062/min o multiplicador 10x sobre minutos incluidos) y `xcode-27-xlarge` es siempre de pago. Falta confirmar si `asclepiotwo/AndariumX` será público o privado y cuánto tarda una compilación completa de `kernarium-ios-device-android` + `Andarium`.
+- **Obtención de binarios aceptados en CI:** El repositorio Git no contiene los binarios grandes de `accepted-release.env` (`20261214-los24-r39`), `accepted-android-4k.env` (`android-6.18`) ni `accepted-aot.env` (`UmlArm64Aot.framework`). Hay que decidir en Fase 1 si se extraen del `Andarium-1.3-20.ipa` oficial proporcionado por el usuario, si se recompilan desde fuente (`kernel/mainline-6.18` + `android/lineage-24`) o un enfoque híbrido.
+- **Edición de `Andarium.xcodeproj/project.xcproj` desde Windows:** El proyecto usa el formato JSON de Xcode 27 mantenido con `xcrun xcprojformatter --update` en macOS. Los cambios estructurales en `.xcproj` desde Windows deberán validarse con cuidado en el runner `xcode-27`.
+- **Compatibilidad de Google Play Services / Play Store en Android 17 sobre Kernarium:** Dependerá de políticas SELinux (`user` enforcing), permisos privilegiados (`privapp-permissions`), firma/signature spoofing o integración en particiones de sistema/Magisk, y posibles chequeos de ABI o memoria en iOS.
+- **Compatibilidad de Pixel Launcher y apps Pixel exclusivas:** Algunas apps recientes de Google (como Gemini, Pixel Camera o servicios de personalización) pueden exigir propiedades concretas, dependencias de Google Tensor o permisos privilegiados que habrá que probar uno a uno.
