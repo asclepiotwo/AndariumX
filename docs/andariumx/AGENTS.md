@@ -1,6 +1,23 @@
 # Reglas permanentes de trabajo para agentes (AndariumX)
 
-Este archivo define las normas obligatorias para cualquier agente de IA que trabaje en AndariumX. Complementa —y no reemplaza— las reglas técnicas y de arquitectura del [`AGENTS.md` raíz](../../AGENTS.md) del repositorio original.
+**AndariumX** es un proyecto independiente derivado de Kernarium/Andarium y sus modificaciones no buscan su integración en el repositorio original (`imxieyi/Kernarium`).
+
+## 0. Jerarquía de autoridad e independencia del proyecto
+
+Todo agente debe respetar el siguiente orden estricto de prioridad:
+
+1. **Instrucciones y decisiones explícitas más recientes del propietario de AndariumX.**
+2. **Reglas, requisitos y decisiones documentadas de AndariumX** (`docs/andariumx/`).
+3. **Arquitectura y objetivos técnicos de AndariumX.**
+4. **Instrucciones, convenciones y recomendaciones del repositorio original** ([`AGENTS.md` raíz](../../AGENTS.md) y documentación upstream).
+5. **Decisiones autónomas del agente de desarrollo.**
+
+En caso de conflicto, **AndariumX prevalece sobre el repositorio original**. Esta prioridad no exime del cumplimiento de las licencias, las obligaciones legales ni las restricciones técnicas y de seguridad aplicables.
+
+### Independencia técnica
+- Está permitido **modificar, sustituir, ampliar o reorganizar** cualquier componente del repositorio original cuando sea necesario para cumplir los objetivos de AndariumX.
+- No descartes una solución únicamente porque no encaje en los objetivos del proyecto original, porque los desarrolladores originales no la contemplaran, porque requiera cambiar la arquitectura existente, porque contradiga convenciones originales o porque no sería aceptada como contribución upstream.
+- Al mismo tiempo, evita modificaciones innecesarias y conserva todas las funcionalidades originales posibles conforme a [`REQUIREMENTS.md`](REQUIREMENTS.md).
 
 ## 1. Lectura obligatoria antes de actuar
 
@@ -34,6 +51,6 @@ Después de completar cualquier tarea o fase:
 
 - **No avanzar sin autorización:** no comenzar fases posteriores, no generar ni publicar IPAs y no ejecutar compilaciones costosas sin aprobación explícita del usuario.
 - **Recursos auténticos:** seguir estrictamente [`RESOURCE_POLICY.md`](RESOURCE_POLICY.md). Solicitar al usuario cualquier binario, ROM, firmware, GApps, APK o captura necesaria; nunca descargar propietarios automáticamente ni fabricar sustitutos ficticios.
-- **Conservación de upstream:** no eliminar funcionalidades ni código original de Andarium/Kernarium; mantener el historial intacto y evitar conflictos innecesarios con `upstream`.
+- **Relación con upstream:** el repositorio original (`upstream`) es una referencia técnica y posible fuente de mejoras, pero no una autoridad sobre las decisiones de AndariumX. Conservar las funcionalidades originales compatibles y el historial Git; nunca incorporar cambios de `upstream` que sobrescriban instrucciones, decisiones, funcionalidades o identidad de AndariumX sin revisión previa explícita.
 - **No subir artefactos sensibles ni binarios grandes a Git:** verificar `.gitignore` antes de hacer `git add`. Nunca subir IPAs, imágenes Android, GApps, APKs, certificados, claves, contraseñas, tokens ni rutas personales.
 - **Git limpio:** trabajar sobre `develop` (o ramas `feature/*` / `fix/*`), sin `force push`, sin reescribir historial y sin enviar cambios a `upstream`.

@@ -39,7 +39,9 @@ Según los archivos `.env` rastreados en el árbol actual:
 
 ## Estrategia de actualización desde `upstream`
 
+> **Autoridad:** El repositorio original (`imxieyi/Kernarium`) es únicamente una referencia técnica y posible fuente de mejoras, **no** una autoridad sobre las decisiones de AndariumX (véase [ADR-006](DECISIONS.md#adr-006-jerarqu%C3%ADa-de-autoridad-independencia-del-proyecto-y-precedencia-sobre-upstream)).
+
 1. Ejecutar `git fetch upstream` para inspeccionar nuevos commits sin mezclarlos automáticamente.
-2. Evaluar compatibilidad de cambios en Kernarium, Android, `AndariumCore` y `GuestHost`.
-3. Integrar mediante ramas temporales (`merge` controlado hacia `develop`, nunca `rebase` de commits ya compartidos ni `force push`) resolviendo conflictos preservando la identidad y módulos de AndariumX.
+2. Evaluar compatibilidad de cambios en Kernarium, Android, `AndariumCore` y `GuestHost` frente a los objetivos de AndariumX.
+3. Integrar de forma selectiva mediante ramas temporales (`merge` controlado hacia `develop`, nunca `rebase` de commits ya compartidos ni `force push`) garantizando que ninguna actualización de `upstream` sobrescriba las instrucciones, decisiones, funcionalidades ni identidad de AndariumX sin revisión previa explícita.
 4. No enviar nunca commits ni pull requests automáticos hacia `upstream`.

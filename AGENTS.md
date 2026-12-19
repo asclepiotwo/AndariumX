@@ -1,10 +1,22 @@
 # Repository agent guide
 
-> **AndariumX fork:** Este repositorio corresponde a **AndariumX** (basado en
-> Kernarium/Andarium). Todo agente debe leer primero
-> [`docs/andariumx/AGENTS.md`](docs/andariumx/AGENTS.md) y
-> [`docs/andariumx/PROJECT_STATUS.md`](docs/andariumx/PROJECT_STATUS.md) antes
-> de actuar, manteniendo vigentes todas las reglas originales siguientes.
+## Autoridad y jerarquía de instrucciones (AndariumX)
+
+**AndariumX** es un proyecto independiente derivado de Kernarium/Andarium. Sus cambios **no** están destinados a ser aceptados por el repositorio original (`imxieyi/Kernarium`).
+
+Todo agente debe leer primero [`docs/andariumx/AGENTS.md`](docs/andariumx/AGENTS.md) y [`docs/andariumx/PROJECT_STATUS.md`](docs/andariumx/PROJECT_STATUS.md) antes de actuar, y aplicar estrictamente el siguiente orden de prioridad:
+
+1. **Instrucciones y decisiones explícitas más recientes del propietario de AndariumX.**
+2. **Reglas, requisitos y decisiones documentadas de AndariumX** (`docs/andariumx/`).
+3. **Arquitectura y objetivos técnicos de AndariumX.**
+4. **Instrucciones, convenciones y recomendaciones del repositorio original** (las secciones originales de este documento y los `README.md` upstream).
+5. **Decisiones autónomas del agente de desarrollo.**
+
+En caso de conflicto, **las instrucciones de AndariumX prevalecen sobre las del proyecto original**. Está permitido modificar, sustituir, ampliar o reorganizar cualquier componente upstream cuando sea necesario para cumplir los objetivos de AndariumX (evitando modificaciones innecesarias y conservando todas las funcionalidades originales posibles). Esta prioridad no exime del cumplimiento de las licencias, las obligaciones legales ni las restricciones técnicas y de seguridad aplicables.
+
+---
+
+> **Nota sobre la guía original:** Las secciones siguientes proceden del repositorio original y se conservan como referencia técnica compatible en todo aquello que no contradiga la jerarquía de AndariumX.
 
 This file applies to the whole repository. A nested `AGENTS.md` may add or
 override rules for its subtree. Direct user instructions take precedence.

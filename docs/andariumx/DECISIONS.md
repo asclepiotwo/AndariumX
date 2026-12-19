@@ -38,3 +38,11 @@
 - **Decisión:** Utilizar el sistema original de Andarium como base inicial de `Pixel Edition` y transformarlo progresivamente, en lugar de intentar arrancar una imagen de fábrica de Pixel físico incompatible con Virtio/UML.
 - **Alternativas descartadas:** Portar una ROM de Pixel físico completa desde el día 1 (altísima probabilidad de fallo de arranque por diferencias de hardware, kernel, particiones dinámicas `super` y HALs propietarios Tensor).
 - **Consecuencias:** Máxima probabilidad de arranque rápido y preservación de aceleración gráfica y periféricos del iPhone.
+
+## ADR-006: Jerarquía de autoridad, independencia del proyecto y precedencia sobre upstream
+- **Fecha:** 2026-12-19
+- **Estado:** Aceptada
+- **Contexto:** Al basarse en un fork de `imxieyi/Kernarium`, algunas reglas y límites arquitectónicos originales (como mantener una única imagen Android empaquetada, rechazar cambios de alcance de producto o restringir documentación y flujos) pueden entrar en conflicto con los objetivos propios de AndariumX (multi-sistema, Pixel Edition, identidad independiente, compilación desde Windows vía GitHub Actions).
+- **Decisión:** Declarar formalmente a **AndariumX** como proyecto independiente no destinado a contribuir al repositorio original, estableciendo la jerarquía de 5 niveles: (1) instrucciones explícitas más recientes del propietario, (2) reglas/requisitos/decisiones de AndariumX, (3) arquitectura y objetivos de AndariumX, (4) convenciones del repositorio original y (5) decisiones autónomas del agente. En conflicto prevalece AndariumX, manteniendo el cumplimiento estricto de licencias, legalidad y restricciones técnicas/de seguridad, y evitando cambios innecesarios sobre funciones originales.
+- **Alternativas descartadas:** Subordinar las decisiones de AndariumX a las políticas de contribución de `upstream` (bloquearía objetivos fundamentales del proyecto).
+- **Consecuencias:** Libertad técnica para reorganizar o ampliar componentes upstream cuando AndariumX lo requiera, y protección explícita frente a futuras sincronizaciones desde `upstream` para que nunca sobrescriban reglas, identidad o funcionalidades propias sin revisión previa.

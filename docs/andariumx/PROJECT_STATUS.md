@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Configuración Git (`origin` / `upstream` / `develop`) | **Completado** | `upstream` apuntando a `imxieyi/Kernarium` (push deshabilitado); `develop` creada desde `main`. |
 | Exclusiones `.gitignore` | **Completado** | Añadidas exclusiones para IPAs, APKs, claves, certificados y directorios locales de artefactos. |
-| Documentación persistente (`docs/andariumx/`) | **Completado** | Creados los 16 archivos Markdown obligatorios. |
+| Documentación persistente (`docs/andariumx/`) | **Completado** | Creados los 16 archivos Markdown obligatorios y establecida la jerarquía de autoridad e independencia ([ADR-006](DECISIONS.md)). |
 | Auditoría inicial de identidad (`com.imxieyi.andarium`) | **Completado** | Identificadas todas las referencias en `project.xcproj`, `AdbKeyStore.swift`, colas GCD y lecturas dinámicas. |
 | Identidad `AndariumX` (`com.andariumx.app`) | **Pendiente (Fase 1)** | No aplicada todavía por restricción de Fase 0. |
 | Compilación reproducible en GitHub Actions (`xcode-27`) | **Pendiente (Fase 1)** | Workflow aún no creado ni ejecutado. |
