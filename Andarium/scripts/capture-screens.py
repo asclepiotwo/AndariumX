@@ -83,7 +83,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-BUNDLE = "com.imxieyi.AndariumPreview"
+BUNDLE = "com.andariumx.app.Preview"
 COMMAND_SECONDS = 60
 SETTLE_SECONDS = 15
 SETTLED_FRACTION = 0.003

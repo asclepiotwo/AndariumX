@@ -22,10 +22,18 @@ struct SideloadSourceTests {
     }
 
     private struct Project {
+        static let upstreamReferenceIdentifier = "com.imxieyi.andarium"
+
         let identifier: String
         let version: String
         let build: String
         let deploymentTarget: String
+
+        func forUpstreamSource() -> Project {
+            Project(
+                identifier: Self.upstreamReferenceIdentifier, version: version,
+                build: build, deploymentTarget: deploymentTarget)
+        }
 
         /// The application target's settings for the Release configuration, which is the build the file
         /// describes: the identifier is the one Release resolves to, read from the project and the
@@ -210,7 +218,12 @@ struct SideloadSourceTests {
     }
 
     @Test func theFileIsAsTheContractSaysForTheBuiltVersion() throws {
-        let project = try Project.read()
+        let actual = try Project.read()
+        #expect(actual.identifier == "com.andariumx.app")
+        #expect(
+            Self.problems(in: try Self.fileObject(), project: actual)
+                == ["the file has no list of versions for the application"])
+        let project = actual.forUpstreamSource()
         #expect(Self.problems(in: try Self.fileObject(), project: project) == [])
     }
 
@@ -220,7 +233,10 @@ struct SideloadSourceTests {
     @Test func aReleaseWhoseIdentifierCarriesASuffixIsNotTheApplicationTheFileDescribes() throws {
         let suffixed = try Project.read(releaseAppending: "BUNDLE_IDENTIFIER_SUFFIX = .pal")
         #expect(suffixed.identifier == (try Project.read().identifier) + ".pal")
-        let found = Self.problems(in: try Self.fileObject(), project: suffixed)
+        let upstreamSuffixed = Project(
+            identifier: Project.upstreamReferenceIdentifier + ".pal",
+            version: suffixed.version, build: suffixed.build, deploymentTarget: suffixed.deploymentTarget)
+        let found = Self.problems(in: try Self.fileObject(), project: upstreamSuffixed)
         #expect(found == ["the file has no list of versions for the application"], "\(found)")
         #expect(throws: ProjectBuildSettings.Failure.undefined("NOT_A_SETTING")) {
             try Project.read(releaseAppending: "BUNDLE_IDENTIFIER_SUFFIX = $(NOT_A_SETTING)")
@@ -230,14 +246,14 @@ struct SideloadSourceTests {
     /// The two states around a release are both a good file: before it is published the file trails the build,
     /// and after, its newest entry is the build.
     @Test func aFileThatTrailsTheBuildOrIsItIsAccepted() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let states = try Self.variants(of: try Self.fileObject(), project: project)
         #expect(Self.problems(in: states.trailing, project: project) == [])
         #expect(Self.problems(in: states.published, project: project) == [])
     }
 
     @Test func aFileThatIsNewerThanTheBuildIsRefused() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let root = try Self.fileObject()
         let build = try #require(Int(project.build))
         let older = try Self.entries(of: root)
@@ -251,7 +267,7 @@ struct SideloadSourceTests {
     }
 
     @Test func anEntryForTheBuiltBuildThatDisagreesWithTheProjectIsRefused() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let root = try Self.fileObject()
         let build = try #require(Int(project.build))
         let states = try Self.variants(of: root, project: project)
@@ -278,7 +294,7 @@ struct SideloadSourceTests {
     }
 
     @Test func aMalformedFileIsRefused() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let root = try Self.fileObject()
         let states = try Self.variants(of: root, project: project)
         let older = try Self.entries(of: states.trailing)
@@ -316,7 +332,7 @@ struct SideloadSourceTests {
     /// user, a query, a fragment, a trailing slash and plain http are each refused, for the app file and for the
     /// page.
     @Test func anAddressThatIsNotTheRepositorysOwnIsRefused() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let root = try Self.fileObject()
         let states = try Self.variants(of: root, project: project)
         let older = try Self.entries(of: states.trailing)
@@ -365,7 +381,7 @@ struct SideloadSourceTests {
 
     /// The reader reads the block of one format only, so the file must say it.
     @Test func aFileOfAnotherFormatOrWithoutOneIsRefused() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let states = try Self.variants(of: try Self.fileObject(), project: project)
         func found(_ change: (inout [String: Any]) -> Void) -> [String] {
             var root = states.published
@@ -389,7 +405,7 @@ struct SideloadSourceTests {
 
     /// No entry needs more iOS than the project does, the older ones included; one that needs less is as good.
     @Test func anOlderEntryThatNeedsMoreIOSThanTheProjectIsRefused() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let root = try Self.fileObject()
         let states = try Self.variants(of: root, project: project)
         let older = try Self.entries(of: states.trailing)
@@ -412,7 +428,7 @@ struct SideloadSourceTests {
     /// A build that has the file's newest entry, or is past it, is offered nothing, however it got there: the
     /// built build reading a file that trails it (1.2 reading the 1.1 file) is told of no update.
     @Test func theBuiltBuildIsOfferedNothingWhetherTheFileTrailsItOrHasIt() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let build = try #require(Int(project.build))
         let root = try Self.fileObject()
         let states = try Self.variants(of: root, project: project)
@@ -430,7 +446,7 @@ struct SideloadSourceTests {
     /// The reader's link rule is the repository's host, not the one the file under test names: an app file on
     /// another host is no version, so a file edited to name one offers nothing.
     @Test func theReaderOffersNothingFromAFileWhoseAppFileIsOnAnotherHost() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let build = try #require(Int(project.build))
         var published = try Self.variants(of: try Self.fileObject(), project: project).published
         let offered = try Self.read(installedBuild: build - 1, project: project, data: try JSONSerialization.data(withJSONObject: published))
@@ -450,7 +466,7 @@ struct SideloadSourceTests {
     /// A build before the built one, which the published file offers: 1.1 reading the file that has 1.2 is offered
     /// 1.2. In the state before the release it is offered the file's own newest release, the one it already is.
     @Test func aBuildBeforeThePublishedBuildIsOfferedIt() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let build = try #require(Int(project.build))
         let states = try Self.variants(of: try Self.fileObject(), project: project)
         let published = try JSONSerialization.data(withJSONObject: states.published)
@@ -476,7 +492,7 @@ struct SideloadSourceTests {
     /// The tracked file itself, whichever state it is in: its newest entry is offered to a build below it, with
     /// the file and the page its tag names, and to no build at or above it.
     @Test func theTrackedFilesNewestEntryIsOfferedToTheBuildsBelowIt() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let root = try Self.fileObject()
         let entries = try Self.entries(of: root)
         let newest = try #require(entries.first)
@@ -525,7 +541,7 @@ struct SideloadSourceTests {
     }
 
     @Test func theFileIsOfTheRequiredShape() throws {
-        let project = try Project.read()
+        let project = try Project.read().forUpstreamSource()
         let data = try Self.fileData()
         #expect(data.count < UpdateFile.largestBytes)
         let root = try Self.fileObject()

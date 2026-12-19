@@ -21,7 +21,7 @@ nonisolated enum BluetoothLog {
 /// owns the radio and the guest's stream, and the latest snapshot the session pushed. `LiveRuntime` calls it where it
 /// calls the other host features; nothing here exists in a build without `ANDARIUM_BLUETOOTH`.
 final class BluetoothRun {
-    private let queue = DispatchQueue(label: "com.imxieyi.andarium.bluetooth")
+    private let queue = DispatchQueue(label: "com.andariumx.app.bluetooth")
     private let identityFile: () -> URL
     private var session: BluetoothSession?
     private var identity: ControllerIdentity?

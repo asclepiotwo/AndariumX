@@ -2286,7 +2286,7 @@ final class LiveRuntime: RuntimeDriver {
 
     // MARK: Statistics
 
-    private let readings = GuestReadings(queueLabel: "com.imxieyi.andarium.stats")
+    private let readings = GuestReadings(queueLabel: "com.andariumx.app.stats")
 
     func readStatistics() async -> StatsSample? {
         await readings.readStatistics()
@@ -2711,7 +2711,7 @@ final class LiveRuntime: RuntimeDriver {
 /// quiesce still in flight.
 @MainActor
 final class LivePauseEffects: PauseEffects {
-    let queue = DispatchQueue(label: "com.imxieyi.andarium.guest-sync", qos: .userInitiated)
+    let queue = DispatchQueue(label: "com.andariumx.app.guest-sync", qos: .userInitiated)
     /// The bound on the hold the edge arms (`MediaBackgroundEffects`): the
     /// hold or the release that comes first withdraws it.
     private let bound: GuestGPUHoldBound

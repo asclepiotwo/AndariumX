@@ -128,7 +128,7 @@ final class LivePortForwarding: PortForwardingSource {
 
     init(
         calls: PortForwardingCalls = .loader, effects: DispatchQueue,
-        requests: DispatchQueue = DispatchQueue(label: "com.imxieyi.andarium.port-forwards", qos: .userInitiated)
+        requests: DispatchQueue = DispatchQueue(label: "com.andariumx.app.port-forwards", qos: .userInitiated)
     ) {
         self.calls = calls
         self.effects = effects
