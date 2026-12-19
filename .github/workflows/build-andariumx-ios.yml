@@ -53,9 +53,9 @@ jobs:
           path: |
             .build/swiftpm-cache
             ~/Library/Developer/Xcode/DerivedData
-          key: xcode27-rel-${{ runner.os }}-${{ hashFiles('Andarium/AndariumCore/Package.swift', 'GuestHost/Core/Package.swift', 'Andarium/Andarium.xcodeproj/project.xcproj') }}
+          key: xcode27-v3-${{ runner.os }}-${{ hashFiles('Andarium/AndariumCore/Package.swift', 'GuestHost/Core/Package.swift', 'Andarium/Andarium.xcodeproj/project.xcproj') }}
           restore-keys: |
-            xcode27-rel-${{ runner.os }}-
+            xcode27-v3-${{ runner.os }}-
 
       - name: Run repository static and localization checks
         run: |
@@ -65,8 +65,8 @@ jobs:
       - name: Run GuestHostCore Swift unit tests
         run: |
           set -euo pipefail
-          swift test -c release -Xswiftc -enable-testing --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --skip UpdateNoticeTests
-          swift test -c release -Xswiftc -enable-testing --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --filter UpdateNoticeTests --no-parallel
+          swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --skip UpdateNoticeTests
+          swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --filter UpdateNoticeTests --no-parallel
 
       - name: Run AndariumCore Swift unit tests
         run: |
