@@ -27,10 +27,10 @@ env:
   OFFICIAL_IPA_SHA256: "d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e"
 
 jobs:
-  andariumx-ci:
-    name: ${{ inputs.mode }} (${{ inputs.configuration }})
+  unit-tests:
+    name: Unit tests & static checks
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 40
 
     steps:
       - name: Checkout repository
@@ -47,15 +47,13 @@ jobs:
           ninja --version
           python3 --version
 
-      - name: Cache SwiftPM dependencies and DerivedData
+      - name: Cache SwiftPM build artifacts
         uses: actions/cache@v4
         with:
-          path: |
-            .build/swiftpm-cache
-            ~/Library/Developer/Xcode/DerivedData
-          key: xcode27-v3-${{ runner.os }}-${{ hashFiles('Andarium/AndariumCore/Package.swift', 'GuestHost/Core/Package.swift', 'Andarium/Andarium.xcodeproj/project.xcproj') }}
+          path: .build/swiftpm-cache
+          key: xcode27-swiftpm-${{ runner.os }}-${{ hashFiles('Andarium/AndariumCore/Package.swift', 'GuestHost/Core/Package.swift') }}
           restore-keys: |
-            xcode27-v3-${{ runner.os }}-
+            xcode27-swiftpm-${{ runner.os }}-
 
       - name: Run repository static and localization checks
         run: |
@@ -73,8 +71,37 @@ jobs:
           set -euo pipefail
           swift test --package-path Andarium/AndariumCore --scratch-path .build/swiftpm-cache/andariumcore
 
+  build-ios-ipa:
+    name: Build iOS IPA (${{ inputs.configuration }})
+    if: inputs.mode == 'build-unsigned-ipa-prebuilt'
+    runs-on: xcode-27
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect runner environment and disk space
+        run: |
+          set -euo pipefail
+          df -h
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Cache Xcode DerivedData
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: xcode27-dd-${{ inputs.configuration }}-${{ hashFiles('Andarium/AndariumCore/Package.swift', 'GuestHost/Core/Package.swift', 'Andarium/Andarium.xcodeproj/project.xcproj') }}
+          restore-keys: |
+            xcode27-dd-${{ inputs.configuration }}-
+
+      - name: Run repository static and localization checks
+        run: |
+          set -euo pipefail
+          python3 -B Andarium/scripts/localization.py check
+
       - name: Download, verify, and stage prebuilt components from official Andarium 1.3 IPA
-        if: inputs.mode == 'build-unsigned-ipa-prebuilt'
         env:
           PREBUILT_IPA_URL: ${{ secrets.PREBUILT_IPA_URL }}
         run: |
@@ -124,7 +151,6 @@ jobs:
           ls -la .build/kernarium-xcframeworks .build/andarium-system
 
       - name: Build unsigned iOS app bundle
-        if: inputs.mode == 'build-unsigned-ipa-prebuilt'
         run: |
           set -euo pipefail
           mkdir -p .build/xcode-out
@@ -141,7 +167,6 @@ jobs:
             build
 
       - name: Verify built app bundle, frameworks, binaries, and Android resources
-        if: inputs.mode == 'build-unsigned-ipa-prebuilt'
         run: |
           set -euo pipefail
           APP_PATH=$(find .build/xcode-out/DerivedData/Build/Products -maxdepth 3 -name 'Andarium*.app' -print -quit)
@@ -194,7 +219,6 @@ jobs:
           python3 -B scripts/check-no-aot-diagnostics.py "$APP_PATH"
 
       - name: Package unsigned IPA and build metadata
-        if: inputs.mode == 'build-unsigned-ipa-prebuilt'
         run: |
           set -euo pipefail
           APP_PATH=$(find .build/xcode-out/DerivedData/Build/Products -maxdepth 3 -name 'Andarium*.app' -print -quit)
@@ -239,7 +263,6 @@ jobs:
           cat ".build/artifacts/BUILD_INFO.txt"
 
       - name: Upload unsigned IPA artifact (7-day retention)
-        if: inputs.mode == 'build-unsigned-ipa-prebuilt'
         uses: actions/upload-artifact@v4
         with:
           name: andariumx-ipa-${{ inputs.configuration }}-${{ github.run_number }}
