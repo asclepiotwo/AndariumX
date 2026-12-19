@@ -10,7 +10,7 @@
 - **Dispositivo de pruebas principal:** iPhone 17 Pro Max (modelo `A3526`), `iOS 27.3 RC` *(sin limitar compatibilidad artificialmente a este modelo)*
 - **Sideloading y firma:** SideStore con Apple ID gratuita
 - **Repositorio GitHub:** Público (`asclepiotwo/AndariumX`)
-- **Artefactos base:** Autorizado el uso local/privado de `Andarium-1.3-20.ipa` (prohibido subirlo a Git o publicarlo)
+- **Artefactos base:** `Andarium-1.3-20.ipa` recibido e inspeccionado localmente (`1,274,099,672` B, SHA-256 `d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e`), verificados sus 5 frameworks y `andarium-system/` (prohibido subirlo a Git o publicarlo).
 
 ## Resumen de estado
 

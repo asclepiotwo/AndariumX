@@ -6,8 +6,8 @@
 
 ## 1. Identidad, versión y procedencia
 
-- **`[VERIFIED]` Base del sistema:** LineageOS `24.0` (`https://github.com/LineageOS/android.git`, commit de manifiesto `4843590fdd7a4eff6b0e97f68643cffce352b3dd`) sobre AOSP tag **`android-17.0.0_r1`**, **Android 17** ([`android/lineage-24/metadata/lineage.env`](../../android/lineage-24/metadata/lineage.env)).
-- **`[VERIFIED]` Producto y variante:** `lineage_andarium` (`LINEAGE24_RELEASE_CONFIG='cp2a'`, variante publicada `user`, marca `Andarium`, fabricante `Kernarium`, modelo `Andarium Virtual Device`, `SOC_MANUFACTURER=Kernarium`, `SOC_MODEL=Virtual CPU`). Hereda de `device/google/cuttlefish/vsoc_arm64_pgagnostic/phone/aosp_cf.mk` y `vendor/lineage/config/common_full_tablet_wifionly.mk` ([`lineage_andarium.mk`](../../android/lineage-24/overlay/lineage_andarium.mk)).
+- **`[VERIFIED]` Base del sistema:** LineageOS `24.0` (`https://github.com/LineageOS/android.git`, commit de manifiesto `4843590fdd7a4eff6b0e97f68643cffce352b3dd`) sobre AOSP tag **`android-17.0.0_r1`**, **Android 17** (`sdk: 37`, `vendor_api_level: 202604` verificado en `release-manifest.json` dentro de `Andarium-1.3-20.ipa` y [`android/lineage-24/metadata/lineage.env`](../../android/lineage-24/metadata/lineage.env)).
+- **`[VERIFIED]` Producto y variante:** `lineage_andarium` (`LINEAGE24_RELEASE_CONFIG='cp2a'`, variante publicada `user`, `build_id: CP2A.260605.016`, `build_number: 72`, `security_patch: 2026-11-01`, fingerprint `Andarium/lineage_andarium/andarium:17/CP2A.260605.016/72:user/release-keys`). Hereda de `device/google/cuttlefish/vsoc_arm64_pgagnostic/phone/aosp_cf.mk` y `vendor/lineage/config/common_full_tablet_wifionly.mk` ([`lineage_andarium.mk`](../../android/lineage-24/overlay/lineage_andarium.mk)).
 - **`[VERIFIED]` Arquitectura y ABI:** Sistema principal `arm64-v8a` (compilado para ARMv8.2-A con atomics LSE y DotProd, sin PAC/BTI/MTE/SVE/FP16 en `BoardConfig.mk`) con soporte multilib 32 bits (`armeabi-v7a`, `armeabi`) mediante `zygote64_32` arrancado bajo demanda (`p0007`, `p0036`, `p0037`).
 
 ## 2. Kernel y arranque
@@ -60,4 +60,4 @@ Según [`android/lineage-24/support/image/disk-policy.json`](../../android/linea
   3. Blob AOT compilado (`UmlArm64Aot.framework` / `blob.bin` v5).
   4. `Magisk-v31.1.apk` oficial.
   5. Dependencias binarias/prefijos compilados (`.build/dependencies/`, `KosmicKrisp`, `MesaEGL`, `MesaGallium`).
-  *(Nota: el usuario ha autorizado en Fase 1 extraer los artefactos precompilados aceptados de su copia local de `Andarium-1.3-20.ipa` para la compilación inicial).*
+  *(Nota: inspeccionado directamente `Andarium-1.3-20.ipa` (`1,274,099,672` B, SHA-256 `d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e`): contiene `Payload/Andarium.app/andarium-system/` completo con `guest/system.img` de `1,099,382,784` B, `root/init_boot-magisk.img` de `3,874,816` B y `root/Magisk-v31.1.apk` de `10,679,283` B, además de los 5 frameworks precompilados).*

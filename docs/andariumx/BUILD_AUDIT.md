@@ -60,6 +60,8 @@ Dado que el usuario autorizó reutilizar los artefactos precompilados de `Andari
   - **Artefactos públicos y privacidad:** Un repositorio público expone los `actions/upload-artifact` a usuarios autenticados en GitHub. Por ello: (1) nunca incluir componentes propietarios de Google ni certificados en los artefactos de CI, y (2) usar retención mínima (`retention-days: 1` o descarga privada) incluso para los builds base de Fase 2.
   - **Build phases de Release vs Debug:** En `project.xcproj:202-206`, la configuración `Release` ejecuta `scripts/check-embedded-artifacts.py` y `scripts/check-release-archive.py`, que fallarán si falta `accepted-release` o si cambia el hash del commit sin actualizar `.env`; inicialmente conviene validar `Debug` (`CODE_SIGNING_ALLOWED=NO`) o ajustar las puertas de verificación en Fase 2.
 
+- **`[VERIFIED]` Verificación sobre `Andarium-1.3-20.ipa` oficial (`1,274,099,672` B, SHA-256 `d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e`):** Se ha comprobado directamente la estructura interna del IPA, confirmando que `Payload/Andarium.app/Frameworks/` contiene exactamente los 5 frameworks requeridos (`KRuntime_Android_6_18_4K.framework`, `MesaEGL.framework`, `MesaGallium.framework`, `KosmicKrisp.framework`, `UmlArm64Aot.framework`) y que `Payload/Andarium.app/andarium-system/` incluye la imagen completa `20261214-los24-r39` con `root/`, coincidiendo 1:1 con lo que espera el workflow `.github/workflows/build-andariumx-ios.yml`.
+
 ## 5. Workflow preparado en `.github/workflows/build-andariumx-ios.yml`
 
 Se ha preparado (sin ejecutar todavía) un workflow con `workflow_dispatch` sobre `runs-on: xcode-27` con dos modos:
