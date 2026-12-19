@@ -53,21 +53,25 @@ jobs:
           path: |
             .build/swiftpm-cache
             ~/Library/Developer/Xcode/DerivedData
-          key: xcode27-${{ runner.os }}-${{ hashFiles('Andarium/AndariumCore/Package.swift', 'GuestHost/Core/Package.swift', 'Andarium/Andarium.xcodeproj/project.xcproj') }}
+          key: xcode27-rel-${{ runner.os }}-${{ hashFiles('Andarium/AndariumCore/Package.swift', 'GuestHost/Core/Package.swift', 'Andarium/Andarium.xcodeproj/project.xcproj') }}
           restore-keys: |
-            xcode27-${{ runner.os }}-
+            xcode27-rel-${{ runner.os }}-
 
       - name: Run repository static and localization checks
         run: |
           set -euo pipefail
           python3 -B Andarium/scripts/localization.py check
 
-      - name: Run Swift package unit tests (GuestHostCore & AndariumCore)
+      - name: Run GuestHostCore Swift unit tests
         run: |
           set -euo pipefail
-          swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --skip UpdateNoticeTests
-          swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --filter UpdateNoticeTests --no-parallel
-          swift test --package-path Andarium/AndariumCore --scratch-path .build/swiftpm-cache/andariumcore
+          swift test -c release -Xswiftc -enable-testing --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --skip UpdateNoticeTests
+          swift test -c release -Xswiftc -enable-testing --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --filter UpdateNoticeTests --no-parallel
+
+      - name: Run AndariumCore Swift unit tests
+        run: |
+          set -euo pipefail
+          swift test -c release -Xswiftc -enable-testing --package-path Andarium/AndariumCore --scratch-path .build/swiftpm-cache/andariumcore
 
       - name: Download, verify, and stage prebuilt components from official Andarium 1.3 IPA
         if: inputs.mode == 'build-unsigned-ipa-prebuilt'
