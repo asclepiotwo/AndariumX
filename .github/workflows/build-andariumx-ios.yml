@@ -178,9 +178,22 @@ jobs:
 
           echo "--- Info.plist checks ---"
           plutil -p "$APP_PATH/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleDisplayName|CFBundleShortVersionString|CFBundleVersion|LSMinimumSystemVersion|stikdebug' || true
-          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist")
+          APP_DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist")
+          echo "CFBundleIdentifier=$BUNDLE_ID"
+          echo "CFBundleDisplayName=$APP_DISPLAY_NAME"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist"
+
+          if [ "$BUNDLE_ID" != "com.andariumx.app" ]; then
+            echo "ERROR: Expected CFBundleIdentifier com.andariumx.app, got '$BUNDLE_ID'." >&2
+            exit 1
+          fi
+
+          if [ "$APP_DISPLAY_NAME" != "AndariumX" ]; then
+            echo "ERROR: Expected CFBundleDisplayName AndariumX, got '$APP_DISPLAY_NAME'." >&2
+            exit 1
+          fi
 
           if ! /usr/libexec/PlistBuddy -c "Print :LSApplicationQueriesSchemes" "$APP_PATH/Info.plist" | grep -q "stikdebug"; then
             echo "ERROR: stikdebug missing from LSApplicationQueriesSchemes (JIT support check failed)." >&2
@@ -233,7 +246,7 @@ jobs:
           mkdir -p .build/ipa-staging/Payload .build/artifacts
           cp -R "$APP_PATH" .build/ipa-staging/Payload/
 
-          IPA_NAME="AndariumX-ref-${{ inputs.configuration }}-${MARKETING_VER}-${BUILD_VER}-${SHORT_SHA}-unsigned.ipa"
+          IPA_NAME="AndariumX-${{ inputs.configuration }}-${MARKETING_VER}-${BUILD_VER}-${SHORT_SHA}-unsigned.ipa"
           (cd .build/ipa-staging && zip -qry "../../.build/artifacts/$IPA_NAME" Payload)
           IPA_SHA256=$(shasum -a 256 ".build/artifacts/$IPA_NAME" | awk '{print $1}')
           IPA_SIZE=$(stat -f%z ".build/artifacts/$IPA_NAME")
