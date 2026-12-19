@@ -34,6 +34,11 @@
 | **Cambios en UI SwiftUI, `AndariumCore`, `GuestHost`, Bundle ID, entitlements, `AdbKeyStore`** | — | **Sí** `[VERIFIED]` |
 | **Cambios en motor C++ `darwin/`, `KRuntime_Android_6_18_4K`, kernel `6.18` o `UmlArm64Aot.framework`** | — | **Sí** `[VERIFIED]` |
 
-## 3. Regla de veracidad en pruebas
+## 3. Resultados verificados en CI (Fase 2) y regla de veracidad
 
-- **`[VERIFIED]`** Toda prueba unitaria o de Simulador demuestra lógica o UI, **nunca** arranque real ni compatibilidad GPU/Metal/GApps en iOS físico. No se declarará una funcionalidad operativa en iPhone 17 Pro Max (`A3526`) hasta probarla en una sesión agrupada real sobre dispositivo y revisar los `logcat` / registros obtenidos.
+- **`[VERIFIED]` Ejecución completa en GitHub Actions (`xcode-27` — [`50552497900`](https://github.com/asclepiotwo/AndariumX/actions/runs/50552497900), commit `4548dcb3e`):**
+  - `python3 -B Andarium/scripts/localization.py check`: **PASS** (`the String Catalogs are complete`).
+  - `GuestHostCore` (`swift test`): **820 / 820 PASS** (`785` en 72 suites + `35` de `UpdateNoticeTests` con `--no-parallel`), incluyendo `SideloadSourceTests` verificando `com.andariumx.app`.
+  - `AndariumCore` (`swift test`): **4617 / 4617 PASS** en `349` suites (`729.485 s`, `2` known issues esperados), incluyendo `SystemsTests` y `SendFeedbackFilesTests`.
+  - `Build iOS IPA (Release)`: compilación iOS `Release` (`Xcode 27.1`), verificación de `CFBundleIdentifier=com.andariumx.app`, `CFBundleDisplayName=AndariumX`, `stikdebug`, 5 frameworks, `andarium-system/`, `check-no-fexcore.py`, `check-no-x86-engine.py`, `check-no-aot-diagnostics.py` y generación del artefacto `andariumx-ipa-Release-9` (`AndariumX-Release-1.3-20-4548dcb3e-unsigned.ipa`) — **PASS**.
+- **`[VERIFIED]` Límite de cobertura sin dispositivo:** Toda prueba unitaria o de compilación CI demuestra lógica, contrato y empaquetado, **nunca** arranque real, firma final de SideStore, JIT con StikDebug ni compatibilidad GPU/Metal/GApps en iOS físico. No se declarará validada la Fase 2 en iPhone 17 Pro Max (`A3526`, `iOS 27.3 RC`) hasta superar la lista ordenada de pruebas físicas.

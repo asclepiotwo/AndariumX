@@ -8,13 +8,13 @@
 
 ```text
 AndariumX (com.andariumx.app)
-├── Andarium Original (andarium-os)     [Sistema incluido, imagen base inalterada]
+├── Andarium Original (andarium-original)  [Disponible (.available), imagen base inalterada]
 │   ├── Perfil principal
 │   └── Perfil de pruebas
-├── Pixel Edition (pixel-edition)       [Sistema principal de desarrollo]
+├── Pixel Edition (pixel-edition)          [Pendiente (.pending) en Fase 2]
 │   ├── Pixel personal
 │   └── Pixel de desarrollo
-└── Sistemas personalizados (custom-*)  [Arquitectura prevista; UI/importador diferidos]
+└── Sistemas personalizados (custom-system)[Pendiente (.pending) en Fase 2; arquitectura preparada]
     └── Disponible en el futuro
 ```
 
@@ -32,11 +32,15 @@ AndariumX (com.andariumx.app)
 | **Identidad hardware / overrides de ejecución** | **Por Perfil** | `Guest` settings (`RAM`, `vCPUs`, `use_jit`, `resolution`, `120Hz`, `haptics`, `camera`, `location`, `adb_network_dev_mode`) | `[VERIFIED]`/`[PROPOSED]` Cada perfil guarda sus recursos; la UI respeta siempre los límites reales del iPhone (`guest_memory_budget.hpp`). |
 | **Claves ADB y registros** | **Por Perfil** | Keychain (`com.andariumx.app.adb-key.<vm-uuid>`), `Application Support/` o carpeta del perfil (`session`, `start.txt`, `andarium/*.txt`) | `[VERIFIED]`/`[PROPOSED]` Cada perfil tiene su propia clave RSA-2048 ADB y sus registros de arranque/sesión sin contaminar a otros perfiles. |
 
-## 3. Cómo reutilizar lo ya construido sin romper Andarium Original
+## 3. Implementación verificada en Fase 2C (`AndariumCore` + `AppEntry.swift`) `[VERIFIED]`
 
-1. **`[VERIFIED]` Punto de acoplamiento actual:** En [`AppEntry.swift:226`](../../Andarium/Andarium/Live/AppEntry.swift#L226), la app lee una única carpeta fija `SystemFolder.name` (`"andarium-system"`).
-2. **`[PROPOSED]` Evolución mínima en Fase 2:**
-   - Introducir en `AndariumCore` un `SystemDescriptor` (`id`, `kind: .andariumOriginal | .pixelEdition | .custom`, `displayName`, `sourceLocation`, `supportsAOT`, `defaultBootOptions`).
-   - Resolver `SystemCatalog` leyendo tanto sistemas embebidos en el bundle como (en fases futuras) sistemas validados en `Library/Systems/`.
-   - Añadir `systemID` al registro de `VirtualMachine` en `VirtualMachines.swift` (migrando perfiles existentes sin `systemID` automáticamente a `andarium-os`).
-   - **Aislamiento ante fallos:** si un módulo Magisk o configuración experimental de `Pixel Edition` impide arrancar, solo afecta a ese perfil (recuperable con `safe_mode=1` o borrando/restaurando snapshot de ese perfil), dejando `Andarium Original` y su `data.img` completamente intactos.
+1. **[`Andarium/AndariumCore/Sources/AndariumCore/Systems.swift`](../../Andarium/AndariumCore/Sources/AndariumCore/Systems.swift) (`11d531a59`):**
+   - `SystemID` (`andarium-original`, `pixel-edition`, `custom-system` y validación estricta `^[a-z0-9][a-z0-9-]{0,63}$` contra path traversal/mayúsculas).
+   - `SystemKind`, `SystemStatus` (`.available`, `.pending`, `.unavailable`), `SystemImageSource` (`.bundled` / `.imported`), `SystemCapabilities`, `SystemUpdateChannel` / `SystemUpdateRecord` (base para actualizaciones sin reinstalar el IPA) y `SystemDescriptor`.
+   - `DevelopmentAccessPolicy` (con `requireADBAuthentication == true` inmutable incluso al decodificar JSON alterado, presets `.standard` y `.pixelDevelopment`).
+   - `SystemCatalog` y `validateBoot(profileSystem:targetSystem:)`: en Fase 2 solo `andarium-original` es `.available` cuando existe `andarium-system`; `pixel-edition` y `custom-system` figuran `.pending` y rechazan el arranque con `SystemIsolationError` (`systemMismatch`, `systemNotBootable`, `missingSystemDirectory`).
+2. **[`VirtualMachines.swift`](../../Andarium/AndariumCore/Sources/AndariumCore/VirtualMachines.swift) y [`AppEntry.swift`](../../Andarium/Andarium/Live/AppEntry.swift):**
+   - `VirtualMachine` y `VirtualMachineRecord` incorporan `systemID`; registros legados sin `systemID` migran sin pérdida de datos a `.andariumOriginal`.
+   - `AppEntry.makeModel` valida el directorio del sistema a través de `SystemCatalog.validateBoot(profileSystem: profileSystemID, targetSystem: profileSystemID)` antes de montar discos o arrancar `LiveRuntime`.
+   - **Aislamiento ante fallos:** un error en un futuro perfil o módulo de `Pixel Edition` nunca afecta a `Andarium Original` ni a su `data.img`.
+   - Cubierto por pruebas unitarias en [`SystemsTests.swift`](../../Andarium/AndariumCore/Tests/AndariumCoreTests/SystemsTests.swift) (`AndariumCore`: `4617/4617` en verde).

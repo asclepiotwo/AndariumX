@@ -75,3 +75,33 @@
 - **Contexto:** `asclepiotwo/AndariumX` es un repositorio público en GitHub.
 - **Decisión:** Autorizar la publicación de código, documentación, workflows, resultados de pruebas sin datos privados, IPAs de desarrollo redistribuibles y artefactos ordinarios de GitHub Actions (retención 7 días), manteniendo prohibida la publicación de secretos, credenciales, claves privadas, datos personales, logs sin anonimizar, releases oficiales sin autorización y componentes cuya redistribución no esté autorizada.
 - **Consecuencias:** Transparencia total del desarrollo y descarga directa de artefactos de prueba desde GitHub Actions.
+
+## ADR-011: Resolución dinámica en runtime de `CMMotionManager.authorizationStatus` para compilar en Xcode 27.1
+- **Fecha:** 2026-12-19
+- **Estado:** Aceptada e implementada (`e1470b6a4`)
+- **Contexto:** `MotionSensors.swift:282` llamaba directamente a `CMMotionManager.authorizationStatus` bajo `#available(iOS 27.2, *)`, API ausente en el SDK iOS 27.1 del runner `xcode-27` (`Xcode 27.1`), impidiendo compilar con error de Swift.
+- **Decisión:** Mantener la comprobación `#available(iOS 27.2, *)` pero invocar el selector de clase Objective-C `"authorizationStatus"` mediante `class_getClassMethod` en [`MotionSensors.swift`](../../Andarium/Andarium/Live/MotionSensors.swift), y actualizar las actions del workflow CI a versiones Node.js 24 (`actions/checkout@v5`, `actions/cache@v5`, `actions/upload-artifact@v6`).
+- **Alternativas descartadas:** Eliminar la lectura de permisos de movimiento (degradaría la comprobación de brújula en iOS 27.2+, incluido iOS 27.3 RC).
+- **Consecuencias:** Compila limpio en Xcode 27.1 (iOS 27.1 SDK) conservando la comprobación real de permisos en dispositivos con iOS 27.2/27.3+.
+
+## ADR-012: Fallback explícito de tipo MIME `application/vnd.android.package-archive` para `.apk`
+- **Fecha:** 2026-12-19
+- **Estado:** Aceptada e implementada (`002012fab`)
+- **Contexto:** En el runner limpio `xcode-27` de GitHub Actions ninguna aplicación registra `.apk` en LaunchServices, por lo que `UTType(filenameExtension: "apk")?.preferredMIMEType` devuelve `nil` y hacía fallar `SendFeedbackFilesTests.aNameInChineseOrJapaneseReachesTheMailAsWritten()`.
+- **Decisión:** Cuando `UTType(filenameExtension:)?.preferredMIMEType` devuelve `nil` y la extensión es `"apk"`, devolver `"application/vnd.android.package-archive"` antes del fallback genérico `"application/octet-stream"` en [`SendFeedbackAttachments.swift`](../../Andarium/Andarium/Shared/Feedback/Logic/SendFeedbackAttachments.swift).
+- **Alternativas descartadas:** Relajar o saltar la aserción en `SendFeedbackFilesTests.swift`.
+- **Consecuencias:** `AndariumCoreTests` pasa 4617/4617 en entornos limpios sin depender del estado de LaunchServices del host.
+
+## ADR-013: Adaptación de `SideloadSourceTests` para identidad independiente `com.andariumx.app`
+- **Fecha:** 2026-12-19
+- **Estado:** Aceptada e implementada (`c3f9224df`)
+- **Contexto:** El test upstream [`SideloadSourceTests.swift`](../../GuestHost/Core/Tests/GuestHostCoreTests/Update/SideloadSourceTests.swift) compara `sideload/source.json` (`com.imxieyi.andarium`) con `PRODUCT_BUNDLE_IDENTIFIER` de la configuración `Release`. Al adoptar `com.andariumx.app`, el test fallaría si exigiera igualdad con `sideload/source.json`.
+- **Decisión:** Conservar íntegras todas las validaciones estructurales, HTTPS, versión y formato sobre `sideload/source.json` referenciando explícitamente `"com.imxieyi.andarium"` como identificador del feed upstream (`forUpstreamSource()`), y comprobar explícitamente que el proyecto compilado declara `"com.andariumx.app"` y **no** coincide con `sideload/source.json`, junto con `UPDATE_NOTICE` desactivado.
+- **Consecuencias:** AndariumX nunca recomendará instalar actualizaciones del Andarium oficial ni romperá la cobertura contractual de `UpdateFile`.
+
+## ADR-014: Fundamentos multisistema (`SystemCatalog`, `VirtualMachine.systemID` y `DevelopmentAccessPolicy`)
+- **Fecha:** 2026-12-19
+- **Estado:** Aceptada e implementada (`11d531a59`)
+- **Contexto:** Es necesario soportar `Andarium Original`, `Pixel Edition` y futuros `Custom System` con perfiles independientes (`VirtualMachineStore`) compartiendo imágenes base de solo lectura y sin romper perfiles previos ni la ejecución actual de `Andarium Original`.
+- **Decisión:** Añadir [`Systems.swift`](../../Andarium/AndariumCore/Sources/AndariumCore/Systems.swift) en `AndariumCore` (`SystemID`, `SystemKind`, `SystemStatus`, `SystemImageSource`, `SystemCapabilities`, `DevelopmentAccessPolicy` con `requireADBAuthentication == true` inmutable, `SystemUpdateChannel`, `SystemUpdateRecord`, `SystemDescriptor`, `SystemIsolationError`, `SystemCatalog`), añadir `systemID` opcional retrocompatible en `VirtualMachineRecord` (migrando registros previos sin `systemID` a `.andariumOriginal`), y validar `validateBoot(profileSystem:targetSystem:)` en [`AppEntry.swift`](../../Andarium/Andarium/Live/AppEntry.swift). En Fase 2 solo `.andariumOriginal` está `.available`; `.pixelEdition` y `.customSystem` figuran explícitamente como `.pending`.
+- **Consecuencias:** Ningún perfil puede arrancar contra la imagen de otro sistema o un sistema no disponible; cualquier fallo de futuras imágenes de `Pixel Edition` queda aislado respecto a `Andarium Original`.

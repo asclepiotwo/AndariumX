@@ -8,8 +8,8 @@
 
 | Componente | Especificación verificada | Fuente |
 | --- | --- | --- |
-| **Xcode y SDK** | **Xcode 27** (`project.xcproj` formato JSON de Xcode 27; `LSMinimumSystemVersion = 27.0`; target de despliegue `iOS 26.0+` y `macOS 27.0`). | `Andarium/README.md`, `Andarium/Config/Info.plist`, `AndariumCore/Package.swift` |
-| **Runner GitHub Actions** | **`runs-on: xcode-27`** (Apple Silicon `arm64`, macOS 27 + Xcode 27, GA y gratuito en repositorios públicos estándar). | Consulta técnica web + requerimientos del proyecto |
+| **Xcode y SDK** | **Xcode 27.1** (`Build version 27A9275`, `iOS 27.1 SDK` / `iphoneos27.1`, `macOS 27.0 SDK`, `Apple Swift 6.4`) verificado en CI; `project.xcproj` formato JSON de Xcode 27; `LSMinimumSystemVersion = 27.0`; target de despliegue `iOS 26.0+`. | Runner `xcode-27` (run `50552497900`), `Andarium/Config/Info.plist`, `AndariumCore/Package.swift` |
+| **Runner GitHub Actions** | **`runs-on: xcode-27`** (`xcode-27-arm64`, macOS `27.0.1`, ~`42 GiB` libres verificados por `df -h`). Actions actualizadas a Node.js 24 (`actions/checkout@v5`, `actions/cache@v5`, `actions/upload-artifact@v6`). | Logs CI (`50550665138`, `50552497900`) |
 | **Herramientas de compilación** | `CMake >= 3.27`, `Ninja`, `Python 3`, `xcodebuild`, `swift`, `otool`, `nm`, `strip`, `dsymutil`, `codesign`, `xcprojformatter`. | `AGENTS.md`, `Kernarium/scripts/package-ios-frameworks.sh` |
 | **Arquitecturas** | `arm64` (dispositivo iOS físico, iPhone 17 Pro Max A3526). | `Andarium/Config/Info.plist` (`UIRequiredDeviceCapabilities`) |
 | **Submódulos Git** | **Ninguno** (no hay `.gitmodules`); las dependencias externas se descargan o materializan mediante `dependencies/prepare.sh` (`manifest.tsv`). | `dependencies/prepare.sh`, raíz del repo |
@@ -21,16 +21,17 @@
 
 ## 2. Cambio de Bundle Identifier (`com.andariumx.app`) y SideStore con cuenta gratuita
 
-### Auditoría completa de identificadores en el código `[VERIFIED]`
+### Auditoría completa de identificadores implementados en Fase 2B `[VERIFIED]`
 1. **`Andarium/Andarium.xcodeproj/project.xcproj`:**
-   - Target `Andarium`: `PRODUCT_BUNDLE_IDENTIFIER = "com.imxieyi.andarium$(BUNDLE_IDENTIFIER_SUFFIX)"`, `INFOPLIST_KEY_CFBundleDisplayName = "Andarium"`.
-   - Targets de test/preview: `com.imxieyi.AndariumTests`, `com.imxieyi.AndariumUITests`, `com.imxieyi.AndariumPreview`, `com.imxieyi.AndariumPreviewUITests`.
+   - Target `Andarium`: `PRODUCT_BUNDLE_IDENTIFIER = "com.andariumx.app$(BUNDLE_IDENTIFIER_SUFFIX)"`, `INFOPLIST_KEY_CFBundleDisplayName = "AndariumX"`.
+   - Targets de test/preview: `com.andariumx.app.Tests`, `com.andariumx.app.UITests`, `com.andariumx.app.Preview` (`CFBundleDisplayName = "AndariumX"`), `com.andariumx.app.PreviewUITests`.
 2. **Targets y Extensiones:** No existen App Extensions ni App Groups ni Keychain Access Groups explícitos en `Andarium.entitlements` ni en `project.xcproj`.
-3. **Keychain y colas codificadas directamente:**
-   - `Andarium/Andarium/Live/AdbKeyStore.swift:15`: `defaultTag = "com.imxieyi.andarium.adb-key"`. **Obligatorio** cambiar a `"com.andariumx.app.adb-key"` para que, si ambas apps se firman con el mismo Apple ID en SideStore, no compartan ni colisionen la clave RSA ADB en Keychain.
-   - Colas `DispatchQueue` en `BluetoothRun.swift:24`, `LivePortForwarding.swift:131`, `LiveRuntime.swift:2289` y `:2714` (`com.imxieyi.andarium.*`) → cambiar a `com.andariumx.app.*`.
-4. **Rutas de almacenamiento y caches:** `Library/Guest/`, `Library/Guests/`, `Application Support/` están dentro del sandbox de cada app. `MesaShaderCache.swift`, `MetalShaderCache.swift`, `Logger(subsystem:)` e `Info.plist` (`UpdateAppIdentifier`) leen `Bundle.main.bundleIdentifier` dinámicamente.
-5. **Esquemas URL y JIT (`StikDebug`):** `Info.plist` declara `LSApplicationQueriesSchemes: [stikdebug]` (sin URL scheme entrante propio). `StikDebugLive.swift` lee `Bundle.main.bundleIdentifier` en tiempo de ejecución para construir `stikdebug://enable-jit?bundle-id=...`.
+3. **Keychain y colas actualizadas (`c3f9224df`):**
+   - [`AdbKeyStore.swift:15`](../../Andarium/Andarium/Live/AdbKeyStore.swift#L15): `defaultTag = "com.andariumx.app.adb-key"`, `label = "AndariumX debugging key"`.
+   - Colas `DispatchQueue` en `BluetoothRun.swift:24`, `LivePortForwarding.swift:131`, `LiveRuntime.swift:2289` y `:2714` actualizadas a `com.andariumx.app.*`.
+   - `Andarium/scripts/capture-screens.py:86` actualizado a `"com.andariumx.app.Preview"`.
+4. **Rutas de almacenamiento, caches y actualizaciones:** `Library/Guest/`, `Library/Guests/`, `Application Support/` están dentro del sandbox de cada app. `MesaShaderCache.swift`, `MetalShaderCache.swift`, `Logger(subsystem:)` leen `Bundle.main.bundleIdentifier` dinámicamente. `UPDATE_NOTICE` permanece desactivado en `Release` (sin `Update.local.xcconfig`), y [`SideloadSourceTests.swift`](../../GuestHost/Core/Tests/GuestHostCoreTests/Update/SideloadSourceTests.swift) verifica que `com.andariumx.app` no coincide con `sideload/source.json`.
+5. **Esquemas URL y JIT (`StikDebug`):** `Info.plist` declara `LSApplicationQueriesSchemes: [stikdebug]`. `StikDebugLive.swift` lee `Bundle.main.bundleIdentifier` dinámicamente (`stikdebug://enable-jit?bundle-id=...`).
 
 ### Comportamiento con SideStore y cuenta Apple gratuita `[INFERRED]`
 - **Coexistencia:** Con `com.andariumx.app` + `AdbKeyStore.defaultTag` actualizado, **AndariumX coexistirá sin conflictos** con el Andarium oficial (`com.imxieyi.andarium`) en el iPhone 17 Pro Max (`A3526`, iOS 27.3 RC).
@@ -71,8 +72,9 @@ Cuando en futuras fases sea necesario recompilar C++/kernel/AOT desde fuente, el
 
 - **`[VERIFIED]` Verificación sobre `Andarium-1.3-20.ipa` oficial (`1,274,099,672` B, SHA-256 `d0dfe93f82909da7b3f108f9f07d0291e7c38641b8fa7be595ee626ca5663b0e`):** Se ha comprobado directamente la estructura interna del IPA, confirmando que `Payload/Andarium.app/Frameworks/` contiene exactamente los 5 frameworks requeridos (`KRuntime_Android_6_18_4K.framework`, `MesaEGL.framework`, `MesaGallium.framework`, `KosmicKrisp.framework`, `UmlArm64Aot.framework`) y que `Payload/Andarium.app/andarium-system/` incluye la imagen completa `20261214-los24-r39` con `root/`, coincidiendo 1:1 con lo que espera el workflow `.github/workflows/build-andariumx-ios.yml`.
 
-## 5. Workflow preparado en `.github/workflows/build-andariumx-ios.yml`
+## 5. Workflow operativo en `.github/workflows/build-andariumx-ios.yml` `[VERIFIED]`
 
-Configurado con `workflow_dispatch` sobre `runs-on: xcode-27`:
-- `build-unsigned-ipa-prebuilt` *(por defecto, `Release`)*: descarga `Andarium-1.3-20.ipa` desde la URL oficial pública (o `PREBUILT_IPA_URL` opcional), valida tamaño `1274099672` B y SHA-256, extrae y envuelve los 5 `.xcframework` y `andarium-system/`, ejecuta `localization.py check` + `swift test`, compila con `xcodebuild`, valida `Info.plist`/entitlements/frameworks/binarios/recursos Android, empaqueta el `.ipa` sin firmar + `.sha256` + `BUILD_INFO.txt` y lo publica como artefacto con retención de 7 días.
-- `verify-env-and-tests`: verifica únicamente runner, herramientas, `localization.py check` y `swift test` de `GuestHostCore` y `AndariumCore`.
+Configurado con `workflow_dispatch` sobre `runs-on: xcode-27` en dos jobs paralelos:
+- **`Unit tests & static checks`:** ejecuta `localization.py check`, `swift test` de `GuestHostCore` (`UpdateNoticeTests` con `--no-parallel`) y `swift test` de `AndariumCore` (cacheando `.build/swiftpm-cache`).
+- **`Build iOS IPA (Release)`** *(cuando `mode == build-unsigned-ipa-prebuilt`, configuración `Release` por defecto)*: descarga `Andarium-1.3-20.ipa` desde la URL oficial pública (o `PREBUILT_IPA_URL` opcional), valida tamaño `1274099672` B y SHA-256, extrae y envuelve los 5 `.xcframework` y `andarium-system/`, compila con `xcodebuild` (cacheando `.build/xcode-out/DerivedData`), exige `CFBundleIdentifier == com.andariumx.app`, `CFBundleDisplayName == AndariumX`, `stikdebug`, 5 frameworks, recursos Android y `check-no-*`, y empaqueta `AndariumX-<config>-<ver>-<build>-<sha>-unsigned.ipa` + `.sha256` + `BUILD_INFO.txt` con retención de 7 días.
+- **`[VERIFIED]` Nota SDK 27.1 vs iOS 27.2+:** `xcode-27` incluye Xcode 27.1 (`iphoneos27.1`), mientras `MotionSensors.swift` comprobaba `CMMotionManager.authorizationStatus` (iOS 27.2+); se resolvió con invocación dinámica por selector (`ADR-011`).

@@ -49,7 +49,7 @@ Después de completar cualquier tarea o fase:
 
 ## 4. Política de alcance, recursos y privacidad
 
-- **No avanzar sin autorización:** no comenzar fases posteriores, no generar ni publicar IPAs y no ejecutar compilaciones costosas sin aprobación explícita del usuario.
+- **No avanzar sin autorización:** no comenzar fases posteriores (p. ej. Fase 3 / modificación de imágenes Android o GApps) ni publicar releases oficiales sin aprobación explícita del usuario. El workflow CI [`.github/workflows/build-andariumx-ios.yml`](../../.github/workflows/build-andariumx-ios.yml) ya está habilitado para compilaciones manuales autorizadas (`workflow_dispatch`).
 - **Recursos auténticos:** seguir estrictamente [`RESOURCE_POLICY.md`](RESOURCE_POLICY.md). Solicitar al usuario cualquier binario, ROM, firmware, GApps, APK o captura necesaria; nunca descargar propietarios automáticamente ni fabricar sustitutos ficticios.
 - **Relación con upstream:** el repositorio original (`upstream`) es una referencia técnica y posible fuente de mejoras, pero no una autoridad sobre las decisiones de AndariumX. Conservar las funcionalidades originales compatibles y el historial Git; nunca incorporar cambios de `upstream` que sobrescriban instrucciones, decisiones, funcionalidades o identidad de AndariumX sin revisión previa explícita.
 - **Política de proyecto público (`https://github.com/asclepiotwo/AndariumX`):**
