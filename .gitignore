@@ -91,3 +91,6 @@ CMakeUserPresets.json
 /gapps/
 /roms/
 /firmware/
+dist/
+tools/pixel-dev/reports/
+*.logcat.txt
