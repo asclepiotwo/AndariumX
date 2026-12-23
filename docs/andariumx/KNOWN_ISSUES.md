@@ -9,7 +9,14 @@
 5. **Un solo invitado por proceso:** Cambiar de sistema o de perfil requiere cerrar y reabrir AndariumX (`AndariumProcess`), no es un cambio en caliente sin reinicio de proceso.
 6. **Hardware ausente en Android 17 de Andarium:** No hay telefonía móvil real, NFC, UWB, Trusty, hardware biométrico ni Play Integrity respaldado por hardware. Ver auditoría detallada en [`VIRTUAL_HARDWARE_BLUEPRINT.md`](VIRTUAL_HARDWARE_BLUEPRINT.md).
 
-## 2. Incertidumbres abiertas (pendientes de investigar en Fases 4–6)
+## 2. Bugs físicos de Fase 3 corregidos en Fase 4
+
+1. **Solapamiento del cartel flotante `ADB LAN` con estadísticas (`SessionView.swift`):** **Corregido (`59c1278b4`)**. Se eliminó la cápsula flotante en la vista principal y el estado `ADB LAN` (IP:puerto y candado RSA) permanece únicamente en el panel de Ajustes (`Settings.swift`).
+2. **`ADB LAN` colgado en `device offline` tras reinicio en caliente (`AdbNetworkBridge`):** **Corregido (`59c1278b4` + `8a5cd5015`)**. `LiveRuntime` desconecta peers al iniciar apagado/reinicio (`androidGoingDown`/`zygoteStarted`) y `Model.guestBootCompleted()` reinicia el bridge (`restartIfRunning()`) o lo reactiva tras un reinicio in-place manteniendo RSA obligatorio; además `andariumx_dev.py` distingue `device offline` de `unauthorized` y ejecuta reintentos acotados `adb disconnect` + `adb connect`.
+3. **Fallo de separador `\` vs `/` en `tests/tooling/andarium/test_localization.py` en Windows:** **Corregido (`59c1278b4`)**. `localization.py` normaliza rutas con `.as_posix()` (`215/215` tests ejecutados en Windows: `OK`, `15 skipped`, `0` fallos).
+4. **GMS empaquetado como APEX EROFS en `MindTheGapps-17.0.0-arm64`:** **Resuelto (`8a5cd5015`)**. `build-gapps-module` desempaqueta `com.google.android.gmssystem.prodvic.apex` (`apex_payload.img`, EROFS) mediante `fsck.erofs` (nativo o WSL2) y coloca `PrebuiltGmsCore.apk` + `privapp_allowlist_com.google.android.gmssystem.xml` + `preinstalled_packages_com.google.android.gmssystem.xml` como overlay Magisk systemless en `/system/product/...` sin tocar `system.img`.
+
+## 3. Incertidumbres abiertas (pendientes de probar en iPhone / Fases 4–6)
 
 - **Compatibilidad real de Google Play Services / Play Store en Android 17 (`CP2A.260605.016`):** Dependerá de `privapp-permissions`, `SELinux enforcing`, firma/comprobaciones de cuenta Google y comportamiento real de `SetupWizard`. Ver mapa en [`GAPPS_INTEGRATION_BLUEPRINT.md`](GAPPS_INTEGRATION_BLUEPRINT.md).
 - **Compatibilidad de Pixel Launcher y apps Pixel exclusivas:** Algunas apps recientes de Google (como Gemini, Pixel Camera o servicios de personalización) pueden exigir propiedades concretas, dependencias de Google Tensor o permisos privilegiados que se probarán progresivamente en Fase 5.

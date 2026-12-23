@@ -49,4 +49,13 @@
   - `GuestHostCore` (`swift test`): **820 / 820 PASS** (`785` en 72 suites + `35` de `UpdateNoticeTests` con `--no-parallel`).
   - `AndariumCore` (`swift test`): **4619 / 4619 PASS** en `350` suites (`593.569 s`, `2` known issues esperados), incluyendo `SystemsTests`, `SystemRepositoryTests` y `SendFeedbackFilesTests`.
   - `Build iOS IPA (Release)` (`6m 38s`): `CFBundleIdentifier=com.andariumx.app`, `CFBundleDisplayName=AndariumX`, 5 frameworks, `andarium-system/`, `check-no-*` limpios en 6 binarios y artefacto `andariumx-ipa-Release-10` (`AndariumX-Release-1.3-20-65edc47f9-unsigned.ipa`, SHA-256 `4f285038e42693a3d7e15b5459ca9e44015a25ca2d2f948ee55f7fb2b37a233e`) — **PASS**.
-- **`[VERIFIED]` Límite de cobertura sin dispositivo:** Las pruebas unitarias y de compilación CI de Fase 3 no sustituyen la prueba física en `A3526` del nuevo IPA, del selector visual ni del despliegue real de `Pixel Edition v0.1` vía `andariumx_dev.py`.
+- **`[VERIFIED]` Cierre físico de Fase 3 en iPhone 17 Pro Max (`A3526`, `iOS 27.3 RC`, SideStore cuenta gratuita, BariStore JIT):**
+  - `Doctor overall: PASS (source=andariumx-diag)` con `3998 MiB` RAM / `4 vCPUs`, `identity_applied = True`, `module_state = active`, `Magisk 31.1:MAGISK:R`, `SELinux Enforcing` y HALs `cutf_cvm`/`kernarium`/`virtio` intactos.
+  - Hallazgos físicos corregidos en Fase 4: cartel flotante `ADB LAN` en `SessionView.swift`, estado `device offline` tras reinicio en caliente y fallo de separador `\` en `test_localization.py` en Windows.
+- **`[VERIFIED]` Validación local de Fase 4 (Windows + WSL2, commits `59c1278b4` y `8a5cd5015`):**
+  - `python -B Andarium/scripts/localization.py check`: **PASS** (`the String Catalogs are complete`).
+  - `python -B tests/tooling/andarium/test_localization.py`: **215 tests -> OK (15 skipped, 0 failures)** en Windows.
+  - `pixel-edition/tests`: **8 / 8 PASS** (Windows y WSL2 `/bin/sh`) + `sh -n` y JSON válido verificado en `bin/andariumx-diag`.
+  - `tools/pixel-dev/tests`: **32 / 32 PASS** (Windows y WSL2, incluyendo fixtures sintéticos NikGapps Core / MindTheGapps APEX, rechazo por falta de `privapp-permissions`, `SystemUI`/`Launcher3`/`SetupWizard`, reconexión `device offline`, `gapps_status` anonimizado y guardia anti-bootloop POSIX `sh` en vivo).
+  - Auditoría real `inspect-gapps` y empaquetado local `build-gapps-module` sobre `MindTheGapps-17.0.0-arm64` (sin subir a Git): `WARNING` (0 `BLOCKER`, API 37 / Android 17, `aligned=63, misaligned=0`, 1 APEX), salida local `dist/andariumx-pixel-gapps-v0.1.0.zip` (`19` archivos, `325219655` B, SHA-256 `05ba71fe77bc11a9a04ce0c765d31262abf144502837813726f4b90023afdd12`).
+- **`[VERIFIED]` Límite de cobertura sin dispositivo:** Las pruebas unitarias y de compilación CI de Fase 4 no sustituyen la instalación y prueba física de GApps Etapa 1 e inicio de sesión Google en el iPhone `A3526`.

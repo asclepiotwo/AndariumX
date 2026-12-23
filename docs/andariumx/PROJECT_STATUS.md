@@ -1,8 +1,20 @@
 # Estado del proyecto — AndariumX
 
 **Última actualización:** 2026-12-23  
-**Fase actual:** **Fase 2 aprobada y cerrada oficialmente** tras pruebas físicas reales en iPhone 17 Pro Max (`A3526`, `iOS 27.3 RC`). **Fase 3 (Edición Pulida)** completada e integrada en CI (`test_scope: full`, `Release` **100 % verde**); pendiente **prueba física única agrupada** en iPhone + despliegue/diagnóstico de `Pixel Edition v0.1` con `andariumx_dev.py` antes de iniciar la **Fase 4 (GApps básicas)**.  
+**Fase actual:** **Fase 3 aprobada y cerrada oficialmente** tras validación física real en iPhone 17 Pro Max (`A3526`, `iOS 27.3 RC`, SideStore cuenta gratuita, BariStore JIT, `Doctor overall: PASS`). **Fase 4 (Correcciones físicas de Fase 3 + pipeline GApps Etapa 1)** implementada y verificada en Windows/WSL2; ejecutando verificación final de CI (`test_scope: full`, `Release`) en `xcode-27` y pendiente prueba física de GApps Etapa 1 en el iPhone.  
 **Rama activa:** `develop` (predeterminada en GitHub y sincronizada con `origin/develop`; `main` intacta en `44ad76c2b`).
+
+## Cierre oficial de la Fase 3 (verificado en dispositivo físico real)
+
+- **Dispositivo:** iPhone 17 Pro Max (`A3526`), `iOS 27.3 RC`, SideStore (cuenta Apple gratuita), JIT vía **BariStore**
+- **`Doctor overall`:** **PASS (`source=andariumx-diag`)**
+- **RAM efectiva:** **`3998 MiB`** en **`4 vCPUs`** (`memory_ok = True`)
+- **Identidad y módulo:** `identity_applied = True`, `module_state = active`, **`Magisk 31.1:MAGISK:R`**, reinicio limpio sin bootloop
+- **Seguridad y HALs intactos:** `SELinux Enforcing`, `ro.hardware = cutf_cvm`, `ro.hardware.egl = kernarium`, `ro.hardware.vulkan = virtio`
+- **3 fallos físicos cazados en Fase 3 (corregidos en Bloque 4A de Fase 4):**
+  1. Cartel flotante `ADB LAN` solapando estadísticas en `SessionView.swift`.
+  2. `ADB LAN` colgado en `device offline` tras reinicio en caliente de Android (`svc power reboot`).
+  3. Fallo de separador de rutas `\` vs `/` en `tests/tooling/andarium/test_localization.py` en Windows.
 
 ## Cierre oficial de la Fase 2 (verificado en dispositivo físico real)
 
@@ -25,8 +37,9 @@
 | Fase 3 / Track 3 — CLI Windows (`tools/pixel-dev/andariumx_dev.py`) | **Completado y verde en CI** | Commit `fe20fadcc`: `build-module`, `deploy`, `doctor`, `rollback`, `logcat`, `inspect-gapps` + 22 tests. |
 | Fase 3 / Track 5 — Auditoría EROFS solo lectura (`CP2A.260605.016`) | **Completado** | Commit `339a8b9db`: [`GAPPS_INTEGRATION_BLUEPRINT.md`](GAPPS_INTEGRATION_BLUEPRINT.md); cero colisiones de propiedades; limpieza WSL2 verificada. |
 | Fase 3 / Track 6 parte 3 — Blueprint de Hardware Virtual | **Completado** | Commit `65edc47f9`: [`VIRTUAL_HARDWARE_BLUEPRINT.md`](VIRTUAL_HARDWARE_BLUEPRINT.md) (`vsock 703` / `KNKS` v1 + 15 HALs). |
-| Fase 3 / Track 4 — CI `fast`/`full`, docs, ADRs y solicitud GApps Fase 4 | **Completado y verde en CI** | Run [`51367401090`](https://github.com/asclepiotwo/AndariumX/actions/runs/51367401090) (`65edc47f9`), artefacto [`andariumx-ipa-Release-10`](https://github.com/asclepiotwo/AndariumX/actions/runs/51367401090/artifacts/17676633380). |
-| Fase 4 — Integración de GApps básicas | **En espera de aprobación y recurso real** | Solicitud exacta en [`RESOURCE_REQUESTS.md`](RESOURCE_REQUESTS.md). No integrada todavía. |
+| Fase 3 / Track 4 — CI `fast`/`full`, docs, ADRs y solicitud GApps Fase 4 | **Aprobada y cerrada** | Run [`51367401090`](https://github.com/asclepiotwo/AndariumX/actions/runs/51367401090) (`65edc47f9`) y prueba física `Doctor overall: PASS` (`A3526`). |
+| Fase 4 / Bloque 4A — Fixes físicos de Fase 3 + atribución upstream + fix Windows | **Implementado** | Commit `59c1278b4`: eliminado cartel flotante `ADB LAN` (`SessionView.swift`), indicador solo en `Settings.swift`, reset/disconnect en `AdbNetworkBridge`/`LiveRuntime`/`Model` + 2 tests Swift, crédito a `imxieyi/Kernarium` en `Acknowledgements.swift` (`Localizable.xcstrings`, 6 idiomas) y `.as_posix()` en `localization.py`. |
+| Fase 4 / Bloque 4B — Pipeline GApps Etapa 1 (`build-gapps-module`), `gapps_status` y `device offline` | **Implementado y validado localmente** | Commit `8a5cd5015`: `andariumx-diag` con `gapps_status`, `andariumx_dev.py` con reconexión `device offline`, `doctor` ampliado, `build-gapps-module` (soporta APEX EROFS de Android 17 + `privapp-permissions` estricto + anti-bootloop independiente de 3 intentos), `deploy`/`rollback --module pixel\|gapps`; 32/32 tests Python (Windows y WSL2), 8/8 `pixel-edition` y módulo local `dist/andariumx-pixel-gapps-v0.1.0.zip` (ignorado en Git) generado desde el paquete real `MindTheGapps-17.0.0-arm64`. |
 
 ## Pruebas automatizadas verificadas (run `51367401090`, commit `65edc47f9`, `test_scope=full`, `Release`)
 
