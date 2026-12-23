@@ -8,10 +8,12 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import struct
 import sys
 import tempfile
+from typing import Sequence
 import unittest
 import zipfile
 
@@ -420,6 +422,11 @@ class DoctorAndLogcatTests(unittest.TestCase):
             self.assertEqual(res["checks"]["identity_applied"], True)
             self.assertEqual(res["checks"]["hals_intact"], True)
             self.assertEqual(res["checks"]["module_state"], "active")
+            md_text = Path(res["md_path"]).read_text(encoding="utf-8")
+            self.assertIn("**ro.product.model:** `Pixel 10 Pro`", md_text)
+            self.assertIn("**ro.andariumx.edition:** `pixel`", md_text)
+            self.assertIn("**ro.andariumx.version:** `0.1.0`", md_text)
+            self.assertIn("**boot_attempts:** `0`", md_text)
 
     def test_doctor_fallback_when_diag_absent(self) -> None:
         getprop_out = (
@@ -593,6 +600,304 @@ class InspectGappsTests(unittest.TestCase):
             report = dev.inspect_gapps(zp)
             self.assertEqual(report["verdict"], "BLOCKER")
             self.assertTrue(any("Corrupt" in b for b in report["blockers"]))
+
+    def test_blocker_forbidden_systemui_and_launcher3(self) -> None:
+        for app_path in (
+            "system/system_ext/priv-app/SystemUI/SystemUI.apk",
+            "system/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk",
+        ):
+            with self.subTest(app_path=app_path), tempfile.TemporaryDirectory() as tmp:
+                zp = self._build_zip(
+                    Path(tmp) / "gapps-forbidden.zip",
+                    [
+                        ("build.prop", b"arch=arm64\nversion=37\nversion_nice=17.0.0\n"),
+                        ("system/product/lib64/libfoo.so", _make_elf64_bytes(183, 4096)),
+                        (app_path, b"PK\x05\x06" + b"\x00" * 18),
+                        ("system/system_ext/etc/permissions/privapp-permissions-x.xml", b"<permissions/>"),
+                    ],
+                )
+                report = dev.inspect_gapps(zp)
+                self.assertEqual(report["verdict"], "BLOCKER")
+                self.assertTrue(report["forbidden_replacements"])
+
+    def test_strict_inspect_blocks_setupwizard(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            zp = self._build_zip(
+                Path(tmp) / "gapps-sw.zip",
+                [
+                    ("build.prop", b"arch=arm64\nversion=37\nversion_nice=17.0.0\n"),
+                    ("system/product/lib64/libfoo.so", _make_elf64_bytes(183, 4096)),
+                    ("system/system_ext/priv-app/SetupWizard/SetupWizard.apk", b"PK\x05\x06" + b"\x00" * 18),
+                    ("system/system_ext/etc/permissions/privapp-permissions-sw.xml", b"<permissions/>"),
+                ],
+            )
+            self.assertEqual(dev.inspect_gapps(zp, strict=False)["verdict"], "WARNING")
+            self.assertEqual(dev.inspect_gapps(zp, strict=True)["verdict"], "BLOCKER")
+
+
+class OfflineRecoveryAndGappsModuleTests(unittest.TestCase):
+    @staticmethod
+    def _make_fake_apk(package_name: str) -> bytes:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("AndroidManifest.xml", f'<manifest package="{package_name}"/>'.encode("utf-8"))
+        return buf.getvalue()
+
+    @staticmethod
+    def _make_fake_apex() -> bytes:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("apex_payload.img", b"SYNTHETIC_APEX_PAYLOAD")
+        return buf.getvalue()
+
+    @classmethod
+    def _make_privapp_xml(cls, packages: Sequence[str]) -> bytes:
+        blocks = [
+            f'<privapp-permissions package="{pkg}"><permission name="android.permission.DUMP"/></privapp-permissions>'
+            for pkg in packages
+        ]
+        return f"<permissions>{''.join(blocks)}</permissions>".encode("utf-8")
+
+    def test_adb_offline_auto_reconnects_and_recovers(self) -> None:
+        calls: list[list[str]] = []
+        state_reads = {"count": 0}
+        sleeps: list[float] = []
+
+        def handler(argv):
+            calls.append(list(argv))
+            if "get-state" in argv:
+                state_reads["count"] += 1
+                if state_reads["count"] == 1:
+                    return dev.CommandResult(1, "", "error: device offline")
+                return dev.CommandResult(0, "device\n", "")
+            return dev.CommandResult(0, "connected\n", "")
+
+        dev._adb_connect_and_check(
+            "192.168.1.10:5555",
+            "adb",
+            FakeRunner(handler),
+            require_root=False,
+            offline_retries=2,
+            retry_delay=0.1,
+            sleep_fn=sleeps.append,
+        )
+        self.assertTrue(any("disconnect" in c for c in calls))
+        self.assertEqual(len(sleeps), 1)
+
+    def test_adb_offline_exhausted_does_not_blame_rsa(self) -> None:
+        def handler(argv):
+            if "get-state" in argv:
+                return dev.CommandResult(1, "", "error: device offline")
+            return dev.CommandResult(0, "", "")
+
+        with self.assertRaises(dev.DevCliError) as ctx:
+            dev._adb_connect_and_check(
+                "192.168.1.10:5555",
+                "adb",
+                FakeRunner(handler),
+                require_root=False,
+                offline_retries=2,
+                retry_delay=0.0,
+                sleep_fn=lambda _s: None,
+            )
+        self.assertIn("offline", str(ctx.exception).lower())
+        self.assertIn("not an rsa", str(ctx.exception).lower())
+
+    def test_adb_unauthorized_fails_immediately_without_disconnect(self) -> None:
+        calls: list[list[str]] = []
+
+        def handler(argv):
+            calls.append(list(argv))
+            if "get-state" in argv:
+                return dev.CommandResult(0, "unauthorized\n", "")
+            return dev.CommandResult(0, "", "")
+
+        with self.assertRaises(dev.DevCliError) as ctx:
+            dev._adb_connect_and_check(
+                "192.168.1.10:5555",
+                "adb",
+                FakeRunner(handler),
+                require_root=False,
+                sleep_fn=lambda _s: None,
+            )
+        self.assertIn("unauthorized", str(ctx.exception).lower())
+        self.assertFalse(any("disconnect" in c for c in calls))
+
+    def test_deploy_and_rollback_gapps_module_independently(self) -> None:
+        commands: list[list[str]] = []
+
+        def handler(argv):
+            commands.append(list(argv))
+            if "get-state" in argv:
+                return dev.CommandResult(0, "device\n", "")
+            if "id" in " ".join(argv):
+                return dev.CommandResult(0, "uid=0(root)\n", "")
+            return dev.CommandResult(0, "", "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            zp = Path(tmp) / dev.GAPPS_MODULE_ZIP_NAME
+            with zipfile.ZipFile(zp, "w") as zf:
+                zf.writestr("module.prop", f"id={dev.GAPPS_MODULE_ID}\n")
+            res = dev.deploy_module("192.168.1.10:5555", zip_path=zp, module="gapps", runner=FakeRunner(handler))
+            self.assertEqual(res["module_id"], dev.GAPPS_MODULE_ID)
+            self.assertTrue(any(dev.REMOTE_GAPPS_MODULE_DIR in " ".join(c) for c in commands))
+            self.assertFalse(any(dev.REMOTE_MODULE_DIR in " ".join(c) for c in commands))
+
+            commands.clear()
+            rb = dev.rollback_module("192.168.1.10:5555", "disable", module="gapps", runner=FakeRunner(handler))
+            self.assertEqual(rb["module_id"], dev.GAPPS_MODULE_ID)
+            self.assertTrue(any(f"{dev.REMOTE_GAPPS_MODULE_DIR}/disable" in " ".join(c) for c in commands))
+
+    def test_build_gapps_module_synthetic_nikgapps_deterministic(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "NikGapps-core-arm64-17-20261201.zip"
+            with zipfile.ZipFile(src, "w") as zf:
+                zf.writestr("build.prop", b"arch=arm64\nversion=37\nversion_nice=17.0.0\n")
+                zf.writestr("system/product/lib64/libok.so", _make_elf64_bytes(183, 4096))
+                zf.writestr("system/system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk", self._make_fake_apk("com.google.android.gsf"))
+                zf.writestr("system/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk", self._make_fake_apk("com.google.android.gms"))
+                zf.writestr("system/product/priv-app/Phonesky/Phonesky.apk", self._make_fake_apk("com.android.vending"))
+                zf.writestr("system/system_ext/priv-app/SetupWizard/SetupWizard.apk", self._make_fake_apk("com.google.android.setupwizard"))
+                zf.writestr("system/system_ext/etc/permissions/privapp-permissions-google-system_ext.xml", self._make_privapp_xml(["com.google.android.gsf"]))
+                zf.writestr("system/product/etc/permissions/privapp-permissions-google-product.xml", self._make_privapp_xml(["com.google.android.gms", "com.android.vending"]))
+                zf.writestr("system/product/etc/sysconfig/google.xml", b"<config/>")
+                zf.writestr("system/product/etc/default-permissions/default-permissions-google.xml", b"<exceptions/>")
+            out1 = Path(tmp) / "out1"
+            out2 = Path(tmp) / "out2"
+            r1 = dev.build_gapps_module(src, out_dir=out1)
+            r2 = dev.build_gapps_module(src, out_dir=out2)
+            self.assertEqual(r1["sha256"], r2["sha256"])
+            self.assertEqual(r1["packages"], ["com.android.vending", "com.google.android.gms", "com.google.android.gsf"])
+            with zipfile.ZipFile(r1["zip_path"], "r") as zf:
+                names = set(zf.namelist())
+                self.assertIn("post-fs-data.sh", names)
+                self.assertIn("service.sh", names)
+                self.assertIn("uninstall.sh", names)
+                self.assertIn("customize.sh", names)
+                self.assertFalse(any("SetupWizard" in n for n in names))
+                self.assertIn("system/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk", names)
+                self.assertIn("system/product/priv-app/Phonesky/Phonesky.apk", names)
+                self.assertIn("system/system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk", names)
+
+    def test_build_gapps_module_synthetic_mindthegaps_apex_and_bootloop_guard(self) -> None:
+        def fake_extract(_img: Path, out_dir: Path) -> None:
+            gms_dir = out_dir / "priv-app" / "PrebuiltGmsCoreVic@1"
+            perm_dir = out_dir / "etc" / "permissions"
+            sys_dir = out_dir / "etc" / "sysconfig"
+            gms_dir.mkdir(parents=True, exist_ok=True)
+            perm_dir.mkdir(parents=True, exist_ok=True)
+            sys_dir.mkdir(parents=True, exist_ok=True)
+            (gms_dir / "PrebuiltGmsCoreVic.apk").write_bytes(self._make_fake_apk("com.google.android.gms"))
+            (perm_dir / "privapp_allowlist_com.google.android.gmssystem.xml").write_bytes(self._make_privapp_xml(["com.google.android.gms"]))
+            (sys_dir / "preinstalled_packages_com.google.android.gmssystem.xml").write_bytes(b"<config/>")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "MindTheGapps-17.0.0-arm64-synthetic.zip"
+            with zipfile.ZipFile(src, "w") as zf:
+                zf.writestr("build.prop", b"arch=arm64\nversion=37\nversion_nice=17.0.0\n")
+                zf.writestr("system/product/lib64/libok.so", _make_elf64_bytes(183, 4096))
+                zf.writestr("system/product/apex/com.google.android.gmssystem.prodvic.apex", self._make_fake_apex())
+                zf.writestr("system/product/priv-app/Phonesky/Phonesky.apk", self._make_fake_apk("com.android.vending"))
+                zf.writestr("system/product/priv-app/Velvet/Velvet.apk", self._make_fake_apk("com.google.android.googlequicksearchbox"))
+                zf.writestr("system/system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk", self._make_fake_apk("com.google.android.gsf"))
+                zf.writestr("system/system_ext/priv-app/SetupWizard/SetupWizard.apk", self._make_fake_apk("com.google.android.setupwizard"))
+                zf.writestr("system/product/etc/permissions/privapp-permissions-google-product.xml", self._make_privapp_xml(["com.android.vending"]))
+                zf.writestr("system/system_ext/etc/permissions/privapp-permissions-google-system_ext.xml", self._make_privapp_xml(["com.google.android.gsf"]))
+                zf.writestr("system/product/etc/init/gapps.rc", b"on init\n    setprop ro.com.google.gmsversion 17_202606\n")
+            out_dir = Path(tmp) / "dist"
+            res = dev.build_gapps_module(src, out_dir=out_dir, erofs_extractor=fake_extract)
+            with zipfile.ZipFile(res["zip_path"], "r") as zf:
+                names = set(zf.namelist())
+                self.assertIn("system.prop", names)
+                self.assertEqual(zf.read("system.prop").decode("utf-8"), "ro.com.google.gmsversion=17_202606\n")
+                self.assertFalse(any("Velvet" in n or "SetupWizard" in n for n in names))
+                # Live POSIX sh test for independent GApps anti-bootloop guard (when sh is available).
+                import shutil as _shutil
+                sh_bin = _shutil.which("sh")
+                if sh_bin:
+                    mod_dir = Path(tmp) / "mod"
+                    state_dir = Path(tmp) / "state"
+                    mod_dir.mkdir()
+                    state_dir.mkdir()
+                    post_sh = mod_dir / "post-fs-data.sh"
+                    svc_sh = mod_dir / "service.sh"
+                    post_sh.write_bytes(zf.read("post-fs-data.sh"))
+                    svc_sh.write_bytes(zf.read("service.sh"))
+                    fake_getprop = mod_dir / "getprop"
+                    fake_getprop.write_text("#!/bin/sh\necho 1\n", encoding="utf-8", newline="\n")
+                    fake_getprop.chmod(0o755)
+                    env = {
+                        **os.environ,
+                        "ANDARIUMX_GAPPS_MODDIR": str(mod_dir),
+                        "ANDARIUMX_STATE_DIR": str(state_dir),
+                        "ANDARIUMX_GETPROP_BIN": str(fake_getprop),
+                        "ANDARIUMX_WAIT_MAX": "2",
+                        "ANDARIUMX_SLEEP_SEC": "0",
+                    }
+                    import subprocess as _sub
+                    for _ in range(3):
+                        _sub.run([sh_bin, str(post_sh)], env=env, check=True)
+                    self.assertTrue((mod_dir / "disable").is_file())
+                    self.assertIn("anti-bootloop", (state_dir / "recovery.log").read_text(encoding="utf-8"))
+                    _sub.run([sh_bin, str(svc_sh)], env=env, check=True)
+                    self.assertEqual((state_dir / "gapps_boot_attempts").read_text(encoding="utf-8").strip(), "0")
+
+    def test_build_gapps_module_rejects_missing_privapp_allowlist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "NikGapps-missing-perm-arm64-17.zip"
+            with zipfile.ZipFile(src, "w") as zf:
+                zf.writestr("build.prop", b"arch=arm64\nversion=37\nversion_nice=17.0.0\n")
+                zf.writestr("system/product/lib64/libok.so", _make_elf64_bytes(183, 4096))
+                zf.writestr("system/system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk", self._make_fake_apk("com.google.android.gsf"))
+                zf.writestr("system/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk", self._make_fake_apk("com.google.android.gms"))
+                zf.writestr("system/product/priv-app/Phonesky/Phonesky.apk", self._make_fake_apk("com.android.vending"))
+                # Deliberately omit com.android.vending from allowlist!
+                zf.writestr("system/product/etc/permissions/privapp-permissions-google-product.xml", self._make_privapp_xml(["com.google.android.gms"]))
+                zf.writestr("system/system_ext/etc/permissions/privapp-permissions-google-system_ext.xml", self._make_privapp_xml(["com.google.android.gsf"]))
+            with self.assertRaises(dev.DevCliError) as ctx:
+                dev.build_gapps_module(src, out_dir=Path(tmp) / "out")
+            self.assertIn("com.android.vending", str(ctx.exception))
+
+    def test_doctor_renders_gapps_status_and_anonymizes_avc(self) -> None:
+        diag_payload = {
+            "ro_product": {"manufacturer": "Google", "brand": "google", "model": "Pixel 10 Pro", "device": "vsoc_arm64"},
+            "ro_andariumx": {"edition": "pixel", "version": "0.1.0", "reference_model": "Pixel 10 Pro", "reference_soc": "Tensor G5", "virtual": "1"},
+            "memory_mb": {"total": 3998},
+            "cpu_count": 4,
+            "selinux": "Enforcing",
+            "magisk_version": "31.1:MAGISK:R",
+            "module_state": {"id": "andariumx_pixel_edition", "enabled": True, "disabled_flag": False, "boot_attempts": 1},
+            "graphics_renderer": {"egl": "kernarium", "vulkan": "virtio"},
+            "gapps_status": {
+                "module_id": "andariumx_pixel_gapps",
+                "module_enabled": True,
+                "gapps_boot_attempts": 0,
+                "packages": {
+                    "com.google.android.gsf": {"installed": True, "enabled": True, "version_name": "17", "privileged_permissions_granted": 12},
+                    "com.google.android.gms": {"installed": True, "enabled": True, "version_name": "26.18.00", "privileged_permissions_granted": 40},
+                    "com.android.vending": {"installed": True, "enabled": True, "version_name": "44.0", "privileged_permissions_granted": 18},
+                },
+                "selinux_avc_denials": ["avc: denied { read } for scontext=u:r:gmscore_app:s0 ip=192.168.1.99"],
+            },
+        }
+
+        def handler(argv):
+            if "get-state" in argv:
+                return dev.CommandResult(0, "device\n", "")
+            if dev.REMOTE_DIAG_BIN in " ".join(argv):
+                return dev.CommandResult(0, json.dumps(diag_payload), "")
+            if argv[-2:] == ["getprop", "ro.hardware"]:
+                return dev.CommandResult(0, "cutf_cvm\n", "")
+            return dev.CommandResult(0, "", "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            res = dev.run_doctor("192.168.1.25:5555", out_dir=Path(tmp), runner=FakeRunner(handler))
+            md = Path(res["md_path"]).read_text(encoding="utf-8")
+            self.assertIn("## GApps Status (Stage 1)", md)
+            self.assertIn("`com.google.android.gms`", md)
+            self.assertIn("`gapps_boot_attempts:`", md.replace("**gapps_boot_attempts:**", "`gapps_boot_attempts:`"))
+            self.assertIn("[REDACTED_IP]", md)
+            self.assertNotIn("192.168.1.99", md)
 
 
 if __name__ == "__main__":

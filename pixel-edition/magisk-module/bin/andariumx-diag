@@ -3,8 +3,12 @@
 set -u
 
 MODDIR="${ANDARIUMX_MODDIR:-/data/adb/modules/andariumx_pixel_edition}"
+GAPPS_MODDIR="${ANDARIUMX_GAPPS_MODDIR:-/data/adb/modules/andariumx_pixel_gapps}"
 STATE_DIR="${ANDARIUMX_STATE_DIR:-/data/adb/andariumx}"
 GETPROP_BIN="${ANDARIUMX_GETPROP_BIN:-getprop}"
+PM_BIN="${ANDARIUMX_PM_BIN:-pm}"
+DUMPSYS_BIN="${ANDARIUMX_DUMPSYS_BIN:-dumpsys}"
+LOGCAT_BIN="${ANDARIUMX_LOGCAT_BIN:-logcat}"
 
 json_escape() {
 	printf '%s' "$1" |
@@ -131,9 +135,96 @@ fi
 
 # Graphics renderer summary.
 sf_gles=''
-if command -v dumpsys >/dev/null 2>&1; then
-	sf_gles="$(dumpsys SurfaceFlinger 2>/dev/null | grep -m1 GLES 2>/dev/null || printf '')"
+if command -v "$DUMPSYS_BIN" >/dev/null 2>&1 || [ -x "$DUMPSYS_BIN" ]; then
+	sf_gles="$("$DUMPSYS_BIN" SurfaceFlinger 2>/dev/null | grep -m1 GLES 2>/dev/null || printf '')"
 fi
+
+# GApps Stage 1 module state and packages.
+gapps_mod_disabled='false'
+gapps_mod_enabled='false'
+if [ -f "$GAPPS_MODDIR/disable" ]; then
+	gapps_mod_disabled='true'
+fi
+if [ -d "$GAPPS_MODDIR" ] && [ ! -f "$GAPPS_MODDIR/disable" ] && [ ! -f "$GAPPS_MODDIR/remove" ]; then
+	gapps_mod_enabled='true'
+fi
+
+gapps_boot_attempts='0'
+if [ -f "$STATE_DIR/gapps_boot_attempts" ]; then
+	raw_gapps_attempts="$(cat "$STATE_DIR/gapps_boot_attempts" 2>/dev/null || printf '0')"
+	if is_uint "$raw_gapps_attempts"; then
+		gapps_boot_attempts="$raw_gapps_attempts"
+	fi
+fi
+
+gapps_last_healthy_boot=''
+if [ -f "$STATE_DIR/gapps_last_healthy_boot" ]; then
+	gapps_last_healthy_boot="$(head -n 1 "$STATE_DIR/gapps_last_healthy_boot" 2>/dev/null || printf '')"
+fi
+
+has_pm='false'
+if command -v "$PM_BIN" >/dev/null 2>&1 || [ -x "$PM_BIN" ]; then
+	has_pm='true'
+fi
+
+has_dumpsys='false'
+if command -v "$DUMPSYS_BIN" >/dev/null 2>&1 || [ -x "$DUMPSYS_BIN" ]; then
+	has_dumpsys='true'
+fi
+
+has_logcat='false'
+if command -v "$LOGCAT_BIN" >/dev/null 2>&1 || [ -x "$LOGCAT_BIN" ]; then
+	has_logcat='true'
+fi
+
+enabled_pkgs=''
+disabled_pkgs=''
+if [ "$has_pm" = 'true' ]; then
+	enabled_pkgs="$("$PM_BIN" list packages -e 2>/dev/null || printf '')"
+	disabled_pkgs="$("$PM_BIN" list packages -d 2>/dev/null || printf '')"
+fi
+
+print_gapps_package_json() {
+	pkg="$1"
+	installed='false'
+	pkg_enabled='false'
+	version_name=''
+	granted_count='null'
+
+	if [ "$has_pm" = 'true' ]; then
+		pkg_path="$("$PM_BIN" path "$pkg" 2>/dev/null || printf '')"
+		if [ -n "$pkg_path" ]; then
+			installed='true'
+			if printf '%s\n' "$disabled_pkgs" | grep -Fx "package:$pkg" >/dev/null 2>&1; then
+				pkg_enabled='false'
+			elif [ -n "$enabled_pkgs" ]; then
+				if printf '%s\n' "$enabled_pkgs" | grep -Fx "package:$pkg" >/dev/null 2>&1; then
+					pkg_enabled='true'
+				fi
+			else
+				pkg_enabled='true'
+			fi
+		fi
+	fi
+
+	if [ "$installed" = 'true' ] && [ "$has_dumpsys" = 'true' ]; then
+		dump_out="$("$DUMPSYS_BIN" package "$pkg" 2>/dev/null || printf '')"
+		if [ -n "$dump_out" ]; then
+			version_name="$(printf '%s\n' "$dump_out" | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)"
+			raw_count="$(printf '%s\n' "$dump_out" | grep -c 'granted=true' 2>/dev/null || printf '0')"
+			if is_uint "$raw_count"; then
+				granted_count="$raw_count"
+			fi
+		fi
+	fi
+
+	printf '      "%s": {\n' "$pkg"
+	printf '        "installed": %s,\n' "$installed"
+	printf '        "enabled": %s,\n' "$pkg_enabled"
+	printf '        "version_name": %s,\n' "$(json_str "$version_name")"
+	printf '        "privileged_permissions_granted": %s\n' "$granted_count"
+	printf '      }'
+}
 
 # Build JSON output cleanly.
 printf '{\n'
@@ -202,9 +293,34 @@ printf '    "zygote64": %s,\n' "$(json_str "$(get_prop init.svc.zygote64)")"
 printf '    "netd": %s\n' "$(json_str "$(get_prop init.svc.netd)")"
 printf '  },\n'
 
+printf '  "gapps_status": {\n'
+printf '    "module_id": "andariumx_pixel_gapps",\n'
+printf '    "module_enabled": %s,\n' "$gapps_mod_enabled"
+printf '    "module_disabled_flag": %s,\n' "$gapps_mod_disabled"
+printf '    "gapps_boot_attempts": %s,\n' "$gapps_boot_attempts"
+printf '    "last_healthy_boot": %s,\n' "$(json_str "$gapps_last_healthy_boot")"
+printf '    "packages": {\n'
+print_gapps_package_json 'com.google.android.gsf'
+printf ',\n'
+print_gapps_package_json 'com.google.android.gms'
+printf ',\n'
+print_gapps_package_json 'com.android.vending'
+printf '\n    },\n'
+printf '    "selinux_avc_denials": '
+if [ "$has_logcat" = 'true' ]; then
+	"$LOGCAT_BIN" -d -b main -b system -b events -t 500 2>/dev/null |
+		grep -E 'avc:[[:space:]]*denied' 2>/dev/null |
+		grep -E 'gmscore_app|priv_app|com\.google\.android|com\.android\.vending' 2>/dev/null |
+		tail -n 15 |
+		print_json_lines_array
+else
+	printf '[]'
+fi
+printf '\n  },\n'
+
 printf '  "recent_errors": '
-if command -v logcat >/dev/null 2>&1; then
-	logcat -d -b crash -t 20 2>/dev/null | head -n 15 | print_json_lines_array
+if [ "$has_logcat" = 'true' ]; then
+	"$LOGCAT_BIN" -d -b crash -t 20 2>/dev/null | head -n 15 | print_json_lines_array
 else
 	printf '[]'
 fi
