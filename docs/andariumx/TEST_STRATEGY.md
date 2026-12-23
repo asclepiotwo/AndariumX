@@ -58,4 +58,9 @@
   - `pixel-edition/tests`: **8 / 8 PASS** (Windows y WSL2 `/bin/sh`) + `sh -n` y JSON válido verificado en `bin/andariumx-diag`.
   - `tools/pixel-dev/tests`: **32 / 32 PASS** (Windows y WSL2, incluyendo fixtures sintéticos NikGapps Core / MindTheGapps APEX, rechazo por falta de `privapp-permissions`, `SystemUI`/`Launcher3`/`SetupWizard`, reconexión `device offline`, `gapps_status` anonimizado y guardia anti-bootloop POSIX `sh` en vivo).
   - Auditoría real `inspect-gapps` y empaquetado local `build-gapps-module` sobre `MindTheGapps-17.0.0-arm64` (sin subir a Git): `WARNING` (0 `BLOCKER`, API 37 / Android 17, `aligned=63, misaligned=0`, 1 APEX), salida local `dist/andariumx-pixel-gapps-v0.1.0.zip` (`19` archivos, `325219655` B, SHA-256 `05ba71fe77bc11a9a04ce0c765d31262abf144502837813726f4b90023afdd12`).
+- **`[VERIFIED]` Ejecución completa de Fase 4 en GitHub Actions (`xcode-27` — [`51398867787`](https://github.com/asclepiotwo/AndariumX/actions/runs/51398867787), commit `1a433bb82`, `test_scope=full`, `Release`):**
+  - `localization.py check`: **PASS**; `validate_pixel_edition.py`: **PASS**; `pixel-edition/tests`: **8 / 8 PASS**; `tools/pixel-dev/tests`: **32 / 32 PASS**.
+  - `GuestHostCore`: **820 / 820 PASS** (`785` + `35` `UpdateNoticeTests`).
+  - `AndariumCore`: **4621 / 4621 PASS** en `350` suites (`628.314 s`, `2` known issues esperados), incluyendo los 2 nuevos tests de `AdbNetworkBridge`.
+  - `Build iOS IPA (Release)` (`10m 22s`): `AndariumX-Release-1.3-20-1a433bb82-unsigned.ipa` (`1276150251` B, SHA-256 `23a5bd08b770707aa98d22f8845a2347b62fc0fa6292ad4b58d711bbd7468a7d`), artefacto `andariumx-ipa-Release-11` (ID `17692915901`).
 - **`[VERIFIED]` Límite de cobertura sin dispositivo:** Las pruebas unitarias y de compilación CI de Fase 4 no sustituyen la instalación y prueba física de GApps Etapa 1 e inicio de sesión Google en el iPhone `A3526`.

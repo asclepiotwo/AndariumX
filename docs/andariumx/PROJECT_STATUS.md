@@ -1,7 +1,7 @@
 # Estado del proyecto — AndariumX
 
 **Última actualización:** 2026-12-23  
-**Fase actual:** **Fase 3 aprobada y cerrada oficialmente** tras validación física real en iPhone 17 Pro Max (`A3526`, `iOS 27.3 RC`, SideStore cuenta gratuita, BariStore JIT, `Doctor overall: PASS`). **Fase 4 (Correcciones físicas de Fase 3 + pipeline GApps Etapa 1)** implementada y verificada en Windows/WSL2; ejecutando verificación final de CI (`test_scope: full`, `Release`) en `xcode-27` y pendiente prueba física de GApps Etapa 1 en el iPhone.  
+**Fase actual:** **Fase 3 aprobada y cerrada oficialmente** tras validación física real en iPhone 17 Pro Max (`A3526`, `iOS 27.3 RC`, SideStore cuenta gratuita, BariStore JIT, `Doctor overall: PASS`). **Fase 4 (Correcciones físicas de Fase 3 + atribución upstream + pipeline GApps Etapa 1)** completada e integrada con **CI `full` verde** en `xcode-27` ([`51398867787`](https://github.com/asclepiotwo/AndariumX/actions/runs/51398867787)); pendiente prueba física de GApps Etapa 1 e inicio de sesión Google en el iPhone.  
 **Rama activa:** `develop` (predeterminada en GitHub y sincronizada con `origin/develop`; `main` intacta en `44ad76c2b`).
 
 ## Cierre oficial de la Fase 3 (verificado en dispositivo físico real)
@@ -40,15 +40,16 @@
 | Fase 3 / Track 4 — CI `fast`/`full`, docs, ADRs y solicitud GApps Fase 4 | **Aprobada y cerrada** | Run [`51367401090`](https://github.com/asclepiotwo/AndariumX/actions/runs/51367401090) (`65edc47f9`) y prueba física `Doctor overall: PASS` (`A3526`). |
 | Fase 4 / Bloque 4A — Fixes físicos de Fase 3 + atribución upstream + fix Windows | **Implementado** | Commit `59c1278b4`: eliminado cartel flotante `ADB LAN` (`SessionView.swift`), indicador solo en `Settings.swift`, reset/disconnect en `AdbNetworkBridge`/`LiveRuntime`/`Model` + 2 tests Swift, crédito a `imxieyi/Kernarium` en `Acknowledgements.swift` (`Localizable.xcstrings`, 6 idiomas) y `.as_posix()` en `localization.py`. |
 | Fase 4 / Bloque 4B — Pipeline GApps Etapa 1 (`build-gapps-module`), `gapps_status` y `device offline` | **Implementado y validado localmente** | Commit `8a5cd5015`: `andariumx-diag` con `gapps_status`, `andariumx_dev.py` con reconexión `device offline`, `doctor` ampliado, `build-gapps-module` (soporta APEX EROFS de Android 17 + `privapp-permissions` estricto + anti-bootloop independiente de 3 intentos), `deploy`/`rollback --module pixel\|gapps`; 32/32 tests Python (Windows y WSL2), 8/8 `pixel-edition` y módulo local `dist/andariumx-pixel-gapps-v0.1.0.zip` (ignorado en Git) generado desde el paquete real `MindTheGapps-17.0.0-arm64`. |
+| Fase 4 / Bloque 4C — CI `xcode-27` (`test_scope: full`, `Release`) | **Completado y verde en CI** | Run [`51398867787`](https://github.com/asclepiotwo/AndariumX/actions/runs/51398867787) (`1a433bb82`), artefacto [`andariumx-ipa-Release-11`](https://github.com/asclepiotwo/AndariumX/actions/runs/51398867787/artifacts/17692915901) (`AndariumX-Release-1.3-20-1a433bb82-unsigned.ipa`, `1276150251` B, SHA-256 `23a5bd08b770707aa98d22f8845a2347b62fc0fa6292ad4b58d711bbd7468a7d`). |
 
-## Pruebas automatizadas verificadas (run `51367401090`, commit `65edc47f9`, `test_scope=full`, `Release`)
+## Pruebas automatizadas verificadas (run `51398867787`, commit `1a433bb82`, `test_scope=full`, `Release`)
 
 - **`localization.py check`:** **PASS** (`the String Catalogs are complete`, 6 idiomas).
 - **`validate_pixel_edition.py`:** **PASS**.
-- **`pixel-edition/tests`:** **8 / 8 PASS** (macOS `/bin/sh` en CI + verificación previa en WSL2 `/bin/sh`).
-- **`tools/pixel-dev/tests`:** **22 / 22 PASS**.
+- **`pixel-edition/tests`:** **8 / 8 PASS** (`1.137 s`).
+- **`tools/pixel-dev/tests`:** **32 / 32 PASS** (`0.213 s`).
 - **`GuestHostCore` (`swift test` en `xcode-27`):** **820 / 820 PASS** (`785` en 72 suites + `35` de `UpdateNoticeTests` con `--no-parallel`).
-- **`AndariumCore` (`swift test` en `xcode-27`):** **4619 / 4619 PASS** en `350` suites (`593.569 s`, `2` known issues esperados), incluyendo `SystemsTests`, `SystemRepositoryTests` y `SendFeedbackFilesTests`.
-- **`Build iOS IPA (Release)` (`6m 38s`, caché `DerivedData` restaurada):** **PASS** — `CFBundleIdentifier=com.andariumx.app`, `CFBundleDisplayName=AndariumX`, 5 frameworks + `andarium-system/`, `check-no-fexcore.py` / `check-no-x86-engine.py` / `check-no-aot-diagnostics.py` limpios en 6 binarios.
-- **IPA candidato único de Fase 3 (retención 7 días):** `AndariumX-Release-1.3-20-65edc47f9-unsigned.ipa` (`1276138628` B, SHA-256 `4f285038e42693a3d7e15b5459ca9e44015a25ca2d2f948ee55f7fb2b37a233e`), zip artefacto `andariumx-ipa-Release-10` (ID `17676633380`, `1275770663` B, SHA-256 `8eb34ee3e56d6e5ad36c8afc4db76c40b74b4a115af743b1a598fae17c9fa62a`).
-- **Pendiente de ejecución real:** prueba física agrupada del IPA de Fase 3 en el iPhone 17 Pro Max (`A3526`) y despliegue en vivo de `Pixel Edition v0.1` vía `andariumx_dev.py`.
+- **`AndariumCore` (`swift test` en `xcode-27`):** **4621 / 4621 PASS** en `350` suites (`628.314 s`, `2` known issues esperados), incluyendo `disconnectPeersEndsActiveConnectionsAndKeepsAcceptingNewOnes()` y `restartIfRunningRebindsListenerDropsStalePeersAndIgnoresStoppedBridge()`.
+- **`Build iOS IPA (Release)` (`10m 22s`):** **PASS** — `CFBundleIdentifier=com.andariumx.app`, `CFBundleDisplayName=AndariumX`.
+- **IPA actualizado de Fase 4 (retención 7 días, hasta `2026-12-30`):** `AndariumX-Release-1.3-20-1a433bb82-unsigned.ipa` (`1276150251` B, SHA-256 `23a5bd08b770707aa98d22f8845a2347b62fc0fa6292ad4b58d711bbd7468a7d`), zip artefacto `andariumx-ipa-Release-11` (ID `17692915901`, `1275778812` B, SHA-256 `7787cc42689f29472a3636deab34ebc04250513a1d223f8585ce34987920b2ff`).
+- **Pendiente de ejecución real:** instalación/prueba física de GApps Etapa 1 e inicio de sesión Google en el iPhone 17 Pro Max (`A3526`).
