@@ -254,6 +254,10 @@ protocol RuntimeDriver: AnyObject, OldAppsSource, AndroidAppsSource, JitDriver {
     func startAdbOverNetwork() throws
     /// Closes the listener and every computer's connection through it.
     func stopAdbOverNetwork()
+    /// Drops active ADB peer connections while keeping the listener bound.
+    func disconnectAdbPeers()
+    /// Rebinds the ADB listener and drops stale peer connections when running.
+    func resetAdbOverNetwork() throws -> Bool
     /// The listener is open. It is not after it ended on its own (iOS can end
     /// a listening socket while the application is suspended); starting it
     /// again opens a new one and keeps the connections already made. One that
@@ -369,6 +373,12 @@ extension RuntimeDriver {
     var rootApkURL: URL? { nil }
     func installRootApp() async throws { throw CancellationError() }
     var guestShell: (any GuestShell)? { nil }
+    func disconnectAdbPeers() {}
+    func resetAdbOverNetwork() throws -> Bool {
+        stopAdbOverNetwork()
+        try startAdbOverNetwork()
+        return true
+    }
     var portForwarding: (any PortForwardingSource)? { nil }
     func currentSessionRecord() -> SessionRecord? { nil }
     func retireRunRecord() {}

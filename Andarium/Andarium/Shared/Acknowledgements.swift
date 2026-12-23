@@ -67,6 +67,8 @@ extension Acknowledgements.Project {
 
 /// The project's groups and trademark line in Andarium's catalog.
 struct AcknowledgementsView: View {
+    static let upstreamURL = URL(string: "https://github.com/imxieyi/Kernarium")!
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -75,7 +77,34 @@ struct AcknowledgementsView: View {
             title: Text("Acknowledgements"),
             footer: Text("Android, LineageOS, Linux and the other names and marks here belong to their owners. They identify the software built into Andarium and imply no endorsement."),
             heading: \.heading, destination: InfoPage.license
-        )
+        ) {
+            Section {
+                Link(destination: Self.upstreamURL) {
+                    HStack(spacing: 12) {
+                        IconTile(asset: "GitHubMark")
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: "Kernarium / Andarium")
+                                .foregroundStyle(.primary)
+                            Text(verbatim: "imxieyi \u{00B7} github.com/imxieyi/Kernarium")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.up.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, 2)
+                }
+                .accessibilityIdentifier("acknowledgements-upstream-kernarium")
+            } header: {
+                Text("Original project")
+            } footer: {
+                Text("Based on Kernarium and Andarium by imxieyi (GNU GPL v2 or later).")
+            }
+        }
     }
 }
 

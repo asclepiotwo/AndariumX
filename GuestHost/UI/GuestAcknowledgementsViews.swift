@@ -4,7 +4,7 @@ import GuestHostCore
 import SwiftUI
 
 /// The list of projects, grouped, ending with the line about names and marks.
-struct GuestAcknowledgementsView<Destination: Hashable>: View {
+struct GuestAcknowledgementsView<Destination: Hashable, Header: View>: View {
     let acknowledgements: Acknowledgements
     var bundle: Bundle = .main
     var rootCarried = false
@@ -12,9 +12,31 @@ struct GuestAcknowledgementsView<Destination: Hashable>: View {
     let footer: Text?
     let heading: (Acknowledgements.Group) -> String
     let destination: (String) -> Destination
+    let header: Header
+
+    init(
+        acknowledgements: Acknowledgements,
+        bundle: Bundle = .main,
+        rootCarried: Bool = false,
+        title: Text,
+        footer: Text?,
+        heading: @escaping (Acknowledgements.Group) -> String,
+        destination: @escaping (String) -> Destination,
+        @ViewBuilder header: () -> Header
+    ) {
+        self.acknowledgements = acknowledgements
+        self.bundle = bundle
+        self.rootCarried = rootCarried
+        self.title = title
+        self.footer = footer
+        self.heading = heading
+        self.destination = destination
+        self.header = header()
+    }
 
     var body: some View {
         List {
+            header
             ForEach(acknowledgements.groups) { group in
                 let projects = acknowledgements.projects(in: group, in: bundle, rootCarried: rootCarried)
                 Section {
@@ -41,6 +63,29 @@ struct GuestAcknowledgementsView<Destination: Hashable>: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+extension GuestAcknowledgementsView where Header == EmptyView {
+    init(
+        acknowledgements: Acknowledgements,
+        bundle: Bundle = .main,
+        rootCarried: Bool = false,
+        title: Text,
+        footer: Text?,
+        heading: @escaping (Acknowledgements.Group) -> String,
+        destination: @escaping (String) -> Destination
+    ) {
+        self.init(
+            acknowledgements: acknowledgements,
+            bundle: bundle,
+            rootCarried: rootCarried,
+            title: title,
+            footer: footer,
+            heading: heading,
+            destination: destination,
+            header: { EmptyView() }
+        )
     }
 }
 

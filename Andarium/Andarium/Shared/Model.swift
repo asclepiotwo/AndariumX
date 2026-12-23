@@ -776,6 +776,8 @@ final class AppModel {
     var activeDevelopmentPolicy: DevelopmentAccessPolicy = .standard
     var systemCatalog: SystemCatalog = SystemCatalog(bundleResourceURL: nil)
     @ObservationIgnored private var autoEnabledAdbThisRun = false
+    @ObservationIgnored private var restoreAdbAfterRestart = false
+    @ObservationIgnored private var adbRestoreTask: Task<Void, Never>?
     /// What a start does about the translated libraries, for the runtime's boot
     /// request and the start record. Both engines use them, so the engine the
     /// start runs on is no part of it.
@@ -2158,6 +2160,9 @@ final class AppModel {
     func setAdbOverNetwork(_ on: Bool) {
         guard capabilities.adbOverNetwork else { return }
         guard on else {
+            restoreAdbAfterRestart = false
+            adbRestoreTask?.cancel()
+            adbRestoreTask = nil
             stopAdbOverNetwork()
             return
         }
@@ -2248,6 +2253,52 @@ final class AppModel {
             setAdbOverNetwork(true)
         }
         if !value, current.adb { stopAdbOverNetwork() }
+    }
+
+    /// Called when the guest reports `sys.boot_completed=1`. If ADB over
+    /// network was active across a soft reboot, rebind the listener and drop
+    /// stale peer sessions; after a full in-place restart, re-enable it once
+    /// USB debugging responds while keeping adbd RSA authentication required.
+    func guestBootCompleted() {
+        guard capabilities.adbOverNetwork, case .running(.normal) = phase else { return }
+        if session.adb {
+            do {
+                _ = try driver?.resetAdbOverNetwork()
+                refreshAdbAddress()
+            } catch {
+                stopAdbOverNetwork()
+                session.adbProblem = AdbNetworkMessages.cannotStart(error)
+            }
+            return
+        }
+        let policyAutoEnables = activeDevelopmentPolicy.localNetworkADBEnabled
+            && activeDevelopmentPolicy.autoEnableLocalNetworkADBAuthorized
+            && activeDevelopmentPolicy.requireADBAuthentication
+        guard restoreAdbAfterRestart || policyAutoEnables else { return }
+        adbRestoreTask?.cancel()
+        let currentSession = session
+        adbRestoreTask = Task { [weak self] in
+            defer { self?.adbRestoreTask = nil }
+            for attempt in 0..<4 {
+                guard let self, !Task.isCancelled, self.session === currentSession,
+                      case .running(.normal) = self.phase else { return }
+                await self.refreshUsbDebugging()
+                guard self.session === currentSession, case .running(.normal) = self.phase else { return }
+                if self.session.adb {
+                    self.restoreAdbAfterRestart = false
+                    return
+                }
+                if self.session.usbDebugging == true {
+                    self.restoreAdbAfterRestart = false
+                    self.autoEnabledAdbThisRun = true
+                    self.setAdbOverNetwork(true)
+                    return
+                }
+                if attempt < 3 {
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+        }
     }
 
     /// Reads whether Android has its internal storage up, until it has: once
@@ -2957,6 +3008,9 @@ final class AppModel {
         androidAppsRunEnded()
         abandonOperation()
         fileBrowser?.reset()
+        restoreAdbAfterRestart = false
+        adbRestoreTask?.cancel()
+        adbRestoreTask = nil
         endAdbOverNetwork()
         endTextMessageSession()
         spacePause = nil
@@ -3019,7 +3073,11 @@ final class AppModel {
         androidAppsRunEnded()
         abandonOperation()
         fileBrowser?.reset()
+        let hadAdb = session.adb || restoreAdbAfterRestart
+        adbRestoreTask?.cancel()
+        adbRestoreTask = nil
         endAdbOverNetwork()
+        restoreAdbAfterRestart = hadAdb
         endTextMessageSession()
         spacePause = nil
         graphicsNotice = GraphicsNotice()

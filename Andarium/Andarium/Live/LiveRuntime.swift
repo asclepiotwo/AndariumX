@@ -1602,6 +1602,18 @@ final class LiveRuntime: RuntimeDriver {
         network.stop()
     }
 
+    func disconnectAdbPeers() {
+        network.disconnectPeers()
+    }
+
+    func resetAdbOverNetwork() throws -> Bool {
+        guard runActive, pause.guestIsAwake, let stop = runStop else { return false }
+        return try stop.whileLive {
+            _ = try network.restartIfRunning()
+            return network.isListening
+        } ?? false
+    }
+
     var adbListening: Bool { network.isListening }
 
     /// The run's own thread publishes its end (`RunStop.end`) before the main
@@ -1672,6 +1684,7 @@ final class LiveRuntime: RuntimeDriver {
     func androidGoingDown() {
         guard runActive, !androidIsGoingDown else { return }
         androidIsGoingDown = true
+        network.disconnectPeers()
         edges.androidGoingDown()
         updateGuestRotation()
     }
@@ -1682,6 +1695,7 @@ final class LiveRuntime: RuntimeDriver {
     /// builds its audio service anew without the override, and the completion that follows is a boot of its own
     /// for the machine.
     func zygoteStarted() {
+        network.disconnectPeers()
         audioHardening?.guestRestarting()
     }
 
@@ -1760,6 +1774,7 @@ final class LiveRuntime: RuntimeDriver {
             updateThermal()
             updateGuestRotation()
             updateSpaceWatch()
+            model.guestBootCompleted()
             // An update counts as applied once its start has booted, whatever
             // happens to the application after that.
             do { try storage.bootCompleted() } catch { print("Andarium: the guest's record was not updated: \(error.localizedDescription)") }

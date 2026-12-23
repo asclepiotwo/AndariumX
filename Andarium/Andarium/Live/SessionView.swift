@@ -58,29 +58,6 @@ struct SessionView: View {
                 .overlay(alignment: .top) {
                     SessionNoticesOverlay()
                 }
-                .overlay(alignment: .topTrailing) {
-                    if model.session.adb {
-                        HStack(spacing: 5) {
-                            Image(systemName: "lock.fill")
-                                .font(.caption2.weight(.semibold))
-                            Text(verbatim: "ADB LAN")
-                                .font(.caption2.weight(.bold))
-                            if let addr = model.session.adbAddress {
-                                Text(verbatim: "\(addr):\(AdbNetworkBridge.defaultPort)")
-                                    .font(.caption2.monospaced())
-                            }
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.green.opacity(0.82), in: Capsule())
-                        .padding(.top, StatsPlacement.capsuleTop(lift: model.hudLift))
-                        .padding(.trailing, 12)
-                        .allowsHitTesting(false)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("adb-lan-indicator")
-                    }
-                }
                 .overlay {
                     SideKeysOverlay(
                         mode: mode, lit: true, open: $model.session.sideKeysOpen,

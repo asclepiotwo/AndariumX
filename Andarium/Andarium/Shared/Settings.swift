@@ -429,16 +429,25 @@ struct SessionSettingsSheet: View {
                 HStack(spacing: 12) {
                     IconTile(symbol: "terminal.fill", color: session.adb ? .accentColor : .gray)
                     Text("ADB over network")
-                    if session.adb {
-                        Spacer(minLength: 4)
-                        Text("ADB LAN active")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.green)
-                    }
                 }
             }
             .disabled(!session.adb && !model.adbOverNetworkAvailable)
             if session.adb {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.green)
+                    Text("ADB LAN active")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.green)
+                    Spacer(minLength: 8)
+                    Text(verbatim: "\(session.adbAddress ?? "127.0.0.1"):\(AdbNetworkBridge.defaultPort)")
+                        .font(.footnote.monospaced())
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("settings-adb-lan-status")
                 if let address = session.adbAddress {
                     connectCommand(
                         "adb connect \(address):\(AdbNetworkBridge.defaultPort)",

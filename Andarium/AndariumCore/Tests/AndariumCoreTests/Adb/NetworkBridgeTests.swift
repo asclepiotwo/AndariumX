@@ -946,6 +946,40 @@ struct AdbNetworkBridgeTests {
         #expect(tenth.send(Data("t".utf8)) && tenth.receive(count: 1) == Data("t".utf8))
         #expect(guest.streamsOpened == 9)
     }
+
+    @Test func disconnectPeersEndsActiveConnectionsAndKeepsAcceptingNewOnes() throws {
+        let guest = LoopbackGuest(handler: LoopbackGuest.echo)
+        let (bridge, port) = try started(guest)
+        defer { bridge.stop() }
+        let stale = try Computer(port: port)
+        #expect(stale.send(Data("old".utf8)) && stale.receive(count: 3) == Data("old".utf8))
+        #expect(bridge.peerCount == 1)
+        bridge.disconnectPeers()
+        #expect(stale.sawEnd())
+        #expect(eventually { bridge.peerCount == 0 })
+        #expect(bridge.isListening)
+        let fresh = try Computer(port: port)
+        #expect(fresh.send(Data("new".utf8)) && fresh.receive(count: 3) == Data("new".utf8))
+        #expect(guest.streamsOpened == 2)
+    }
+
+    @Test func restartIfRunningRebindsListenerDropsStalePeersAndIgnoresStoppedBridge() throws {
+        let guest = LoopbackGuest(handler: LoopbackGuest.echo)
+        let bridge = AdbNetworkBridge(port: 0, opener: guest)
+        #expect(try bridge.restartIfRunning() == nil)
+        let port = try bridge.start()
+        defer { bridge.stop() }
+        let stale = try Computer(port: port)
+        #expect(stale.send(Data("pre".utf8)) && stale.receive(count: 3) == Data("pre".utf8))
+        let rebound = try #require(try bridge.restartIfRunning())
+        #expect(rebound == port)
+        #expect(bridge.isListening)
+        #expect(stale.sawEnd())
+        #expect(eventually { bridge.peerCount == 0 })
+        let fresh = try Computer(port: rebound)
+        #expect(fresh.send(Data("post".utf8)) && fresh.receive(count: 4) == Data("post".utf8))
+        #expect(guest.streamsOpened == 2)
+    }
 }
 
 final class ByteCounter: @unchecked Sendable {

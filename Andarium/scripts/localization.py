@@ -999,7 +999,7 @@ def check_catalog_inventory(root: pathlib.Path, problems: Problems) -> None:
                 path = pathlib.Path(current) / file
                 if path.suffix == ".xcstrings" and path.resolve() not in listed:
                     problems.add(
-                        str(path.relative_to(root)),
+                        path.relative_to(root).as_posix(),
                         "is a String Catalog that this script does not list in CATALOGS; "
                         "add it there, or it ships unchecked",
                     )
@@ -1258,7 +1258,7 @@ def partition(files: list[pathlib.Path], root: pathlib.Path) -> dict[str, list[p
         except (OSError, ValueError):
             continue
         try:
-            relative = str(pathlib.Path(source).resolve().relative_to(root.resolve()))
+            relative = pathlib.Path(source).resolve().relative_to(root.resolve()).as_posix()
         except ValueError:
             continue
         for name, prefixes in SYNC_SOURCES.items():
@@ -1286,7 +1286,7 @@ def empty_keys(files: list[pathlib.Path], root: pathlib.Path) -> list[str]:
     for file in files:
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
-            source = pathlib.Path(data.get("source", "")).resolve().relative_to(root.resolve())
+            source = pathlib.Path(data.get("source", "")).resolve().relative_to(root.resolve()).as_posix()
         except (OSError, ValueError):
             continue
         for entries in data.get("tables", {}).values():

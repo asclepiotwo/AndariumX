@@ -130,6 +130,11 @@ public final class AdbNetworkBridge: @unchecked Sendable {
     /// anyone: then it throws the error the last one ended with.
     @discardableResult
     public func start() throws -> UInt16 {
+        try start(requestedPort: port)
+    }
+
+    @discardableResult
+    private func start(requestedPort: UInt16) throws -> UInt16 {
         try lock.withLock { () throws -> UInt16 in
             if running && listening { return boundPort }
             if !running {
@@ -138,7 +143,7 @@ public final class AdbNetworkBridge: @unchecked Sendable {
             } else if futileListeners > Self.pacedReopens {
                 throw AdbError.io(lastFailure)
             }
-            let listener = try Self.makeListener(port: running ? boundPort : port)
+            let listener = try Self.makeListener(port: running ? boundPort : requestedPort)
             var pipeEnds: [Int32] = [-1, -1]
             guard pipe(&pipeEnds) == 0 else {
                 let code = errno
@@ -209,6 +214,28 @@ public final class AdbNetworkBridge: @unchecked Sendable {
         guard let taken else { return }
         for link in taken.links { link.abort() }
         _ = taken.finished?.wait(timeout: .now() + 2)
+    }
+
+    /// Aborts every active client connection while keeping the listener open.
+    /// Useful when the guest's adbd is going down so peers see an immediate
+    /// disconnect instead of hanging half-open across a reboot.
+    public func disconnectPeers() {
+        let activeLinks: [Link] = lock.withLock { Array(links.values) }
+        for link in activeLinks { link.abort() }
+    }
+
+    /// If the bridge is running, closes every stale peer connection, stops the
+    /// listener until its port is free, and re-opens it on the same port.
+    /// Returns the rebound port, or nil when the bridge is stopped.
+    @discardableResult
+    public func restartIfRunning() throws -> UInt16? {
+        let targetPort: UInt16? = lock.withLock {
+            guard running else { return nil }
+            return boundPort != 0 ? boundPort : port
+        }
+        guard let targetPort else { return nil }
+        stop()
+        return try start(requestedPort: targetPort)
     }
 
     /// Waits until every thread of the bridge has ended; false when `timeout`
