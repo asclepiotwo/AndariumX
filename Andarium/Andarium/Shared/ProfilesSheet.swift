@@ -144,11 +144,28 @@ struct ProfileTreeSection: View {
         let line = tree.line(total: total)
         let spoken = tree.spoken(total: total)
         let offered = model.profiles.actions(for: tree)
-        let words = VStack(alignment: .leading, spacing: 1) {
-            Text(tree.name)
-                .font(.headline)
-                .lineLimit(2)
-                .truncationMode(.middle)
+        let words = VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(tree.name)
+                    .font(.headline)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                let systemColor: Color = tree.systemID == .pixelEdition ? .indigo : .secondary
+                Text(verbatim: model.machines?.systemDisplayName(tree.systemID) ?? tree.systemID.rawValue)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(systemColor)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(systemColor.opacity(0.14), in: Capsule())
+                if tree.developmentAccess.rootEnabled || tree.developmentAccess.localNetworkADBEnabled {
+                    Text(verbatim: "DEV")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Color.orange.opacity(0.14), in: Capsule())
+                }
+            }
             // Keeps its height while the snapshots are read.
             Text(line.isEmpty ? "\u{00A0}" : line)
                 .font(.footnote)

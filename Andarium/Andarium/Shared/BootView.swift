@@ -222,7 +222,7 @@ struct BootView: View {
         guest: Guest, system: SystemInfo, steps: [Step], current: Int
     ) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(kind == .recovery ? "Recovery" : "Andarium")
+            Text(kind == .recovery ? "Recovery" : "AndariumX")
                 .font(.largeTitle.weight(.bold))
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)

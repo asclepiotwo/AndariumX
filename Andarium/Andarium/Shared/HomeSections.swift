@@ -222,6 +222,28 @@ struct SystemSection: View {
                     )
                 )
                 RowDivider()
+                SystemRow(
+                    symbol: "shippingbox.fill",
+                    title: String(localized: "Systems"),
+                    subtitle: model.activeSystemDescriptor?.displayName ?? model.activeSystemID.rawValue,
+                    button: SystemRowButton(
+                        title: SystemRowButton.manage, identifier: "home-systems-manage",
+                        accessibilityName: String(localized: "Systems"),
+                        action: { model.sheet = .systems }
+                    )
+                )
+                RowDivider()
+                SystemRow(
+                    symbol: "memorychip",
+                    title: String(localized: "Hardware profile"),
+                    subtitle: model.activeSystemDescriptor?.referenceHardware?.deviceName ?? model.host.name,
+                    button: SystemRowButton(
+                        title: SystemRowButton.manage, identifier: "home-hardware-manage",
+                        accessibilityName: String(localized: "Hardware profile"),
+                        action: { model.sheet = .hardware }
+                    )
+                )
+                RowDivider()
                 DisplayRow()
                 RowDivider()
                 StorageRow(

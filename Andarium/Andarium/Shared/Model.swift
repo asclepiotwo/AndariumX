@@ -22,7 +22,7 @@ struct IncompleteStorage: Equatable {
 }
 
 enum SheetKind: String, Identifiable, Hashable, CaseIterable {
-    case create, resize, info, system, display, whatsNew, snapshots, profiles, appUpdate
+    case create, resize, info, system, display, whatsNew, snapshots, profiles, appUpdate, systems, hardware
 
     var id: String { rawValue }
 }
@@ -766,13 +766,59 @@ final class AppModel {
     /// reads, `Acknowledgements.carries`).
     var translatedLibrariesAvailable = false
     /// An automation launch keeps the libraries out of its starts
-    /// (`ANDARIUM_AOT=0`, `TranslatedLibrariesLaunch`); nothing else does.
+    /// (`ANDARIUM_AOT=0`, `TranslatedLibrariesLaunch`); derived external images
+    /// without a matching AOT blob also disable it cleanly here.
     var translatedLibrariesKeptOut = false
+    /// Active AndariumX system line and multi-system repository state.
+    var activeSystemID: SystemID = .andariumOriginal
+    var activeSystemDescriptor: SystemDescriptor?
+    var activeSystemBoot: SystemBootResolution?
+    var activeDevelopmentPolicy: DevelopmentAccessPolicy = .standard
+    var systemCatalog: SystemCatalog = SystemCatalog(bundleResourceURL: nil)
+    @ObservationIgnored private var autoEnabledAdbThisRun = false
     /// What a start does about the translated libraries, for the runtime's boot
     /// request and the start record. Both engines use them, so the engine the
     /// start runs on is no part of it.
     func translatedLibrariesStart() -> TranslatedLibrariesStart {
         TranslatedLibrariesStart(buildCarries: translatedLibrariesAvailable, keptOut: translatedLibrariesKeptOut)
+    }
+
+    /// Runs integrity verification for a system's external image slot in `Library/Systems/`.
+    func verifySystemIntegrity(_ id: SystemID) -> String {
+        switch systemCatalog.repository.verify(systemID: id) {
+        case .absent:
+            return systemCatalog.descriptor(for: id)?.isBootable == true
+                ? "Using verified bundled system image."
+                : "No external image installed."
+        case let .valid(manifest, _):
+            return "Valid external image v\(manifest.version) (\(manifest.baseReleaseID))."
+        case let .invalid(reason):
+            return "Invalid external image: \(reason)"
+        }
+    }
+
+    /// Performs safe rollback for a system's external image slot and refreshes the catalog.
+    func rollbackSystem(_ id: SystemID) -> String {
+        let message: String
+        do {
+            switch try systemCatalog.repository.rollback(systemID: id) {
+            case let .restoredPrevious(manifest, _):
+                message = "Restored previous version v\(manifest.version)."
+            case let .clearedToBundledFallback(reason):
+                message = reason
+            case .nothingToRollBack:
+                message = "Nothing to roll back."
+            }
+        } catch {
+            message = "Rollback failed: \(error.localizedDescription)"
+        }
+        systemCatalog = SystemCatalog(
+            bundleResourceURL: systemCatalog.bundleResourceURL,
+            importedSystemsRoot: systemCatalog.importedSystemsRoot)
+        if activeSystemID == id {
+            activeSystemDescriptor = systemCatalog.descriptor(for: id)
+        }
+        return message
     }
     // JIT (Home's JIT row): the guest runs on the JIT engine when a debugger
     // the person attached (StikDebug) has prepared the executable memory. It
@@ -2165,6 +2211,7 @@ final class AppModel {
     /// holds for the next one.
     private func endAdbOverNetwork() {
         stopAdbOverNetwork()
+        autoEnabledAdbThisRun = false
         session.usbDebugging = nil
         session.storageReady = nil
         session.adbProblem = nil
@@ -2191,6 +2238,15 @@ final class AppModel {
         let value = await driver.usbDebugging()
         guard session === current, case .running(.normal) = phase, let value else { return }
         if current.usbDebugging != value { current.usbDebugging = value }
+        if value, !autoEnabledAdbThisRun,
+           activeDevelopmentPolicy.localNetworkADBEnabled,
+           activeDevelopmentPolicy.autoEnableLocalNetworkADBAuthorized,
+           activeDevelopmentPolicy.requireADBAuthentication,
+           !current.adb
+        {
+            autoEnabledAdbThisRun = true
+            setAdbOverNetwork(true)
+        }
         if !value, current.adb { stopAdbOverNetwork() }
     }
 

@@ -13,7 +13,17 @@ struct NewGuestSheet: View {
 
     private var draftBinding: Binding<Guest> {
         Binding(
-            get: { draft ?? Guest.fresh(on: model.host) },
+            get: {
+                if let draft { return draft }
+                var initial = Guest.fresh(on: model.host)
+                if model.activeSystemID == .pixelEdition,
+                   model.activeDevelopmentPolicy.rootEnabled,
+                   model.rootAvailable
+                {
+                    initial.root.on = true
+                }
+                return initial
+            },
             set: { draft = $0 }
         )
     }
@@ -30,6 +40,23 @@ struct NewGuestSheet: View {
                         )
                     }
                     StoragePanel(guest: draftBinding, host: model.host, stops: model.capacityStopsGiB)
+                    if model.activeSystemID == .pixelEdition,
+                       model.activeDevelopmentPolicy.rootEnabled,
+                       model.rootAvailable
+                    {
+                        HomeSection(title: "Development profile") {
+                            Toggle(isOn: Binding(
+                                get: { draftBinding.wrappedValue.root.on },
+                                set: { draftBinding.wrappedValue.root.on = $0 }
+                            )) {
+                                Text("Assist Magisk root on first boot")
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 54)
+                        } footer: {
+                            SectionNote(String(localized: "Assists with Magisk root and LAN ADB while keeping RSA authentication and local network restriction mandatory."))
+                        }
+                    }
                     HomeSection(title: "Backup") {
                         BackupOption(isOn: Binding(
                             get: { draftBinding.wrappedValue.includeInBackups },
@@ -53,7 +80,7 @@ struct NewGuestSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
-                        model.create(draft ?? Guest.fresh(on: model.host))
+                        model.create(draftBinding.wrappedValue)
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -123,7 +150,7 @@ struct SystemSheet: View {
 /// The app, the system it carries and the notices for what is in it. Read-only.
 struct InfoSheet: View {
     /// The project's page on GitHub.
-    static let projectURL = URL(string: "https://github.com/imxieyi/Kernarium")!
+    static let projectURL = URL(string: "https://github.com/asclepiotwo/AndariumX")!
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -141,7 +168,7 @@ struct InfoSheet: View {
                         StackMark(lit: true, width: 62)
                             .frame(width: 80)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Andarium").font(.title3.weight(.semibold))
+                            Text("AndariumX").font(.title3.weight(.semibold))
                             Text("Version \(model.system.appVersion)")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -164,6 +191,9 @@ struct InfoSheet: View {
                     UpdateInfoSection(notice: notice) { StackMark(lit: true, width: 62) }
                 }
                 Section("System info") {
+                    LabeledContent("Operating system") {
+                        Text(verbatim: model.activeSystemDescriptor?.displayName ?? model.activeSystemID.rawValue)
+                    }
                     LabeledContent("Build", value: model.system.buildLabel)
                     LabeledContent("Android version", value: model.system.version)
                     if let patch = model.system.securityPatch {

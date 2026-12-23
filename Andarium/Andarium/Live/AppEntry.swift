@@ -231,13 +231,20 @@ struct AppEntry {
                 host: host, version: version, environment: environment, screenArea: launch.screenArea)
         }
 
-        let systemCatalog = SystemCatalog(bundleResourceURL: bundle.resourceURL)
+        let systemCatalog = SystemCatalog(
+            bundleResourceURL: bundle.resourceURL,
+            importedSystemsRoot: SystemCatalog.standardImportedRoot())
         let profileSystemID = target.systemID
+        let envAOTKeptOut = TranslatedLibrariesLaunch.keptOut(in: environment)
         var systemFolder: URL?
+        var bootResolution: SystemBootResolution?
         var problem: String?
         do {
-            systemFolder = try systemCatalog.validateBoot(
-                profileSystem: profileSystemID, targetSystem: profileSystemID)
+            let resolved = try systemCatalog.resolveBoot(
+                profileSystem: profileSystemID, targetSystem: profileSystemID,
+                envAOTKeptOut: envAOTKeptOut)
+            bootResolution = resolved
+            systemFolder = resolved.directory
         } catch let error as SystemIsolationError {
             switch error {
             case .missingSystemDirectory:
@@ -376,9 +383,15 @@ struct AppEntry {
         model.highRefreshDecidedByLaunch = !refresh.keepsChanges
         // The translated libraries run wherever the build carries the
         // translated-code framework (what Acknowledgements reads); only a
-        // harness launch keeps them out of its run (`ANDARIUM_AOT=0`).
+        // harness launch (`ANDARIUM_AOT=0`) or a derived external image without
+        // a compatible AOT blob keeps them out of its starts.
+        model.systemCatalog = systemCatalog
+        model.activeSystemID = profileSystemID
+        model.activeSystemDescriptor = bootResolution?.descriptor ?? systemCatalog.descriptor(for: profileSystemID)
+        model.activeSystemBoot = bootResolution
+        model.activeDevelopmentPolicy = target.developmentAccess
         model.translatedLibrariesAvailable = Acknowledgements.carries(Acknowledgements.aotFramework)
-        model.translatedLibrariesKeptOut = TranslatedLibrariesLaunch.keptOut(in: environment)
+        model.translatedLibrariesKeptOut = bootResolution?.aotDisabled ?? envAOTKeptOut
         model.printsStatistics = launch.statistics == true
         // The JIT turns on by itself when a debugger the person attached
         // prepares it; a harness launch states its engine

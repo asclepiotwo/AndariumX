@@ -57,14 +57,21 @@ public struct VirtualMachine: Equatable, Sendable, Identifiable {
     public let directory: URL
     /// Operating system line this profile belongs to; defaults to `.andariumOriginal`.
     public let systemID: SystemID
+    /// Development access policy (assisted Root + LAN ADB with mandatory RSA auth).
+    public let developmentAccess: DevelopmentAccessPolicy
 
     public init(
-        id: VirtualMachineID, name: String, directory: URL, systemID: SystemID = .andariumOriginal
+        id: VirtualMachineID,
+        name: String,
+        directory: URL,
+        systemID: SystemID = .andariumOriginal,
+        developmentAccess: DevelopmentAccessPolicy = .standard
     ) {
         self.id = id
         self.name = name
         self.directory = directory
         self.systemID = systemID
+        self.developmentAccess = developmentAccess
     }
 }
 
@@ -256,6 +263,7 @@ struct VirtualMachineRecord: Codable, Equatable {
     var name: String
     var created: Date
     var systemID: SystemID?
+    var developmentAccess: DevelopmentAccessPolicy?
 }
 
 /// What a delete came to once the virtual machine was out of the lists.
@@ -357,7 +365,9 @@ public struct VirtualMachineStore: Sendable {
               let record = readRecord(in: folder), record.id == id
         else { return nil }
         return VirtualMachine(
-            id: id, name: record.name, directory: folder, systemID: record.systemID ?? .andariumOriginal)
+            id: id, name: record.name, directory: folder,
+            systemID: record.systemID ?? .andariumOriginal,
+            developmentAccess: record.developmentAccess ?? .standard)
     }
 
     private func readRecord(in folder: URL) -> VirtualMachineRecord? {
@@ -380,7 +390,10 @@ public struct VirtualMachineStore: Sendable {
     /// made exclusively and the record is written before anything can see it as
     /// ready; a failure removes what was made.
     public func create(
-        name typed: String, reserved: [String] = [], systemID: SystemID = .andariumOriginal
+        name typed: String,
+        reserved: [String] = [],
+        systemID: SystemID = .andariumOriginal,
+        developmentAccess: DevelopmentAccessPolicy = .standard
     ) throws -> VirtualMachine {
         let existing = try list()
         let name = VirtualMachineName.trimmed(typed)
@@ -407,13 +420,15 @@ public struct VirtualMachineStore: Sendable {
                 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
                 let record = VirtualMachineRecord(
                     schema: VirtualMachineRecord.currentSchema, id: id, name: name, created: Date(),
-                    systemID: systemID)
+                    systemID: systemID, developmentAccess: developmentAccess)
                 try disk.write(try encoder.encode(record), to: folder.appendingPathComponent(Self.recordName))
             } catch {
                 try? disk.remove(folder)
                 throw VirtualMachineError.failed(error.localizedDescription)
             }
-            return VirtualMachine(id: id, name: name, directory: folder, systemID: systemID)
+            return VirtualMachine(
+                id: id, name: name, directory: folder, systemID: systemID,
+                developmentAccess: developmentAccess)
         }
         throw VirtualMachineError.failed("no free identifier")
     }
@@ -579,6 +594,13 @@ public enum VirtualMachineTarget: Equatable, Sendable {
         switch self {
         case .ordinary, .isolated: .andariumOriginal
         case let .named(machine): machine.systemID
+        }
+    }
+
+    public var developmentAccess: DevelopmentAccessPolicy {
+        switch self {
+        case .ordinary, .isolated: .standard
+        case let .named(machine): machine.developmentAccess
         }
     }
 

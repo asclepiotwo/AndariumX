@@ -95,6 +95,8 @@ final class VirtualMachineSwitcher {
         let id: VirtualMachineID?
         let name: String
         let isChosen: Bool
+        let systemID: SystemID
+        let developmentAccess: DevelopmentAccessPolicy
         var key: String { id?.rawValue ?? "" }
     }
 
@@ -124,6 +126,10 @@ final class VirtualMachineSwitcher {
     /// What Home's card about such an icon says, until it is closed.
     var elsewhere: Elsewhere?
     var creating = false
+    /// Selected operating system line for a profile being created.
+    var draftSystemID: SystemID = .andariumOriginal
+    /// Enables assisted Magisk root and LAN ADB (RSA-authenticated) for new Pixel Edition profiles.
+    var draftDevelopmentProfile = false
     /// What the name field holds. A character no field shows is dropped; a name
     /// that is too long stays as typed, which turns Create off, as a field that
     /// cuts its text does not show the cut.
@@ -165,8 +171,23 @@ final class VirtualMachineSwitcher {
 
     /// Every virtual machine, the ordinary one first, with the one chosen marked.
     var options: [Option] {
-        [Option(id: nil, name: VirtualMachineWords.defaultName, isChosen: chosenID == nil)]
-            + machines.map { Option(id: $0.id, name: $0.name, isChosen: chosenID == $0.id) }
+        [Option(
+            id: nil, name: VirtualMachineWords.defaultName, isChosen: chosenID == nil,
+            systemID: .andariumOriginal, developmentAccess: .standard)]
+            + machines.map {
+                Option(
+                    id: $0.id, name: $0.name, isChosen: chosenID == $0.id,
+                    systemID: $0.systemID, developmentAccess: $0.developmentAccess)
+            }
+    }
+
+    func systemDisplayName(_ id: SystemID) -> String {
+        switch id {
+        case .andariumOriginal: "Andarium Original"
+        case .pixelEdition: "Pixel Edition"
+        case .customSystem: "Custom System"
+        default: id.rawValue
+        }
     }
 
     /// What VoiceOver reads for the row.
@@ -205,6 +226,8 @@ final class VirtualMachineSwitcher {
     func cancelCreate() {
         creating = false
         draft = ""
+        draftSystemID = .andariumOriginal
+        draftDevelopmentProfile = false
     }
 
     /// Drops the questions that wait to be shown (the name of a new profile,
@@ -243,9 +266,16 @@ final class VirtualMachineSwitcher {
     func create() {
         guard canCreate else { return }
         creating = false
+        let chosenSystem = draftSystemID == .customSystem ? .andariumOriginal : draftSystemID
+        let policy: DevelopmentAccessPolicy =
+            (chosenSystem == .pixelEdition && draftDevelopmentProfile) ? .pixelDevelopment : .standard
         do {
-            let machine = try store.create(name: draft, reserved: reservedNames)
+            let machine = try store.create(
+                name: draft, reserved: reservedNames,
+                systemID: chosenSystem, developmentAccess: policy)
             draft = ""
+            draftSystemID = .andariumOriginal
+            draftDevelopmentProfile = false
             refresh()
             didCreate(machine)
         } catch {

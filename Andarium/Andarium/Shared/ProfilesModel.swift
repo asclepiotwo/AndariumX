@@ -47,8 +47,26 @@ struct ProfileTree: Identifiable, Equatable {
     let id: ProfileKey
     let name: String
     let standing: Standing
+    let systemID: SystemID
+    let developmentAccess: DevelopmentAccessPolicy
     /// nil before they are read.
     let snapshots: [SnapshotSummary]?
+
+    init(
+        id: ProfileKey,
+        name: String,
+        standing: Standing,
+        systemID: SystemID = .andariumOriginal,
+        developmentAccess: DevelopmentAccessPolicy = .standard,
+        snapshots: [SnapshotSummary]?
+    ) {
+        self.id = id
+        self.name = name
+        self.standing = standing
+        self.systemID = systemID
+        self.developmentAccess = developmentAccess
+        self.snapshots = snapshots
+    }
 
     var isInUse: Bool { standing == .inUse }
 
@@ -238,6 +256,8 @@ final class ProfilesModel {
         let inUse = switcher.inUse?.id
         let mine = ProfileTree(
             id: ProfileKey(id: inUse), name: switcher.inUseName, standing: .inUse,
+            systemID: switcher.inUse?.systemID ?? app.activeSystemID,
+            developmentAccess: switcher.inUse?.developmentAccess ?? app.activeDevelopmentPolicy,
             snapshots: app.snapshots.listing?.items)
         guard switcher.isReadable else { return [mine] }
         let others = switcher.options.filter { $0.id != inUse && ($0.id == nil || $0.id != switcher.deleting?.id) }
@@ -245,6 +265,8 @@ final class ProfilesModel {
             let key = ProfileKey(id: option.id)
             return ProfileTree(
                 id: key, name: option.name, standing: option.isChosen ? .chosen : .other,
+                systemID: option.systemID,
+                developmentAccess: option.developmentAccess,
                 snapshots: self.others[key]?.items)
         }
     }

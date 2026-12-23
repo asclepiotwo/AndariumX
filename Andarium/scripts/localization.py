@@ -165,7 +165,7 @@ UNFORMATTED_TABLES = tuple(NOTE_FILES)
 # The target of the application: its settings name the permission texts.
 APPLICATION_TARGET = "Andarium"
 # The name no language translates: a localized bundle name is this text, or none.
-APPLICATION_NAME = "Andarium"
+APPLICATION_NAME = "AndariumX"
 
 # The feedback line that collapses the no-Google-apps note: its first words and then the word that opens the answer,
 # which the code colours. The line must be those two texts, in this order, in every language.

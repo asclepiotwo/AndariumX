@@ -35,6 +35,10 @@ struct SessionSettingsSheet: View {
     @State private var addToHomeOpen = false
     /// The Port forwarding page is pushed.
     @State private var portForwardingOpen = false
+    /// The Systems sheet is presented from in-session Settings.
+    @State private var systemsSheetOpen = false
+    /// The Hardware profile sheet is presented from in-session Settings.
+    @State private var hardwareSheetOpen = false
 
     init(large: Bool, voiceOver: Bool = false) {
         self.voiceOver = voiceOver
@@ -59,6 +63,7 @@ struct SessionSettingsSheet: View {
                         developer(session)
                     }
                     if normalSession, model.capabilities.bugReport { diagnostics }
+                    andariumXSection
                     if normalSession, model.capabilities.screenReader { accessibility(session) }
                     background
                 }
@@ -102,6 +107,12 @@ struct SessionSettingsSheet: View {
             .navigationDestination(isPresented: $portForwardingOpen) { PortForwardingPage() }
             .navigationDestination(isPresented: $addToHomeOpen) {
                 AddToHomeScreenPage(query: model.sessionPreset.addToHomeQuery ?? "")
+            }
+            .sheet(isPresented: $systemsSheetOpen) {
+                AndariumXSystemsView().environment(model)
+            }
+            .sheet(isPresented: $hardwareSheetOpen) {
+                HardwareProfileView().environment(model)
             }
         }
         #if FEEDBACK_MAIL
@@ -328,6 +339,39 @@ struct SessionSettingsSheet: View {
         .id("diagnostics")
     }
 
+    private var andariumXSection: some View {
+        Section {
+            Button {
+                systemsSheetOpen = true
+            } label: {
+                HStack(spacing: 12) {
+                    IconTile(symbol: "shippingbox.fill")
+                    Text("Systems")
+                        .foregroundStyle(Color.primary)
+                    Spacer(minLength: 8)
+                    Text(verbatim: model.activeSystemDescriptor?.displayName ?? model.activeSystemID.rawValue)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Button {
+                hardwareSheetOpen = true
+            } label: {
+                HStack(spacing: 12) {
+                    IconTile(symbol: "memorychip")
+                    Text("Hardware profile")
+                        .foregroundStyle(Color.primary)
+                    Spacer(minLength: 8)
+                    if let ref = model.activeSystemDescriptor?.referenceHardware {
+                        Text(verbatim: ref.deviceName)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: Apps
 
     private var apps: some View {
@@ -385,6 +429,12 @@ struct SessionSettingsSheet: View {
                 HStack(spacing: 12) {
                     IconTile(symbol: "terminal.fill", color: session.adb ? .accentColor : .gray)
                     Text("ADB over network")
+                    if session.adb {
+                        Spacer(minLength: 4)
+                        Text("ADB LAN active")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.green)
+                    }
                 }
             }
             .disabled(!session.adb && !model.adbOverNetworkAvailable)
