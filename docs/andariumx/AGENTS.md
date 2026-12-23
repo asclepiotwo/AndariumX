@@ -43,7 +43,8 @@ Después de completar cualquier tarea o fase:
 
 ## 3. Idioma y estilo
 
-- **Comunicación y documentación:** español.
+- **Documentos principales públicos (raíz `README.md` y equivalentes para visitantes externos):** inglés ([ADR-021](DECISIONS.md)).
+- **Documentación técnica detallada, auditorías, ADRs, seguimiento y comunicación:** español (salvo que un documento concreto aporte una ventaja clara en inglés).
 - **Código, comandos, commits e identificadores técnicos:** inglés (respetando la interfaz iOS en español y conservando los idiomas originales de Andarium cuando sea posible).
 - **Rigor factual:** distinguir siempre entre **hechos verificados** en el código/documentación y **hipótesis o propuestas**. No inventar salidas de pruebas, hashes, versiones ni especificaciones.
 

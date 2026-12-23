@@ -19,6 +19,9 @@ En caso de conflicto, **las instrucciones de AndariumX prevalecen sobre las del 
 - Trabajar sobre la rama `develop` (o ramas `feature/*` / `fix/*` integradas en `develop`), manteniendo `main` intacta salvo autorización explícita.
 - Al finalizar cada fase o hito: (1) ejecutar las verificaciones correspondientes, (2) actualizar la documentación, (3) realizar los commits necesarios, (4) ejecutar `git push` a `origin/develop` (no requiere autorización adicional para pushes ordinarios a `develop`), (5) verificar sincronización con `origin/develop` y (6) incluir hash de commit y confirmación del push en el informe final.
 - Prohibido hacer `merge` a `main`, `force push`, reescribir historial o publicar releases sin autorización explícita.
+- **Política permanente de documentación bilingüe (ADR-021):**
+  - Documentos principales públicos en la raíz (`README.md` y equivalentes orientados a visitantes externos): **inglés**.
+  - Documentación técnica detallada, auditorías, ADRs y seguimiento (`docs/andariumx/`): **español**.
 - **Política de proyecto público (`https://github.com/asclepiotwo/AndariumX`):**
   - Se autoriza publicar código fuente, documentación, workflows, resultados de pruebas sin datos privados, IPAs de desarrollo generados por GitHub Actions cuando sus componentes puedan redistribuirse legítimamente, artefactos ordinarios de GitHub Actions y la autoría Git normal configurada por el propietario.
   - Queda estrictamente prohibido publicar contraseñas, tokens, credenciales de Apple, certificados privados, claves privadas ADB, datos de cuentas personales, identificadores privados de dispositivo, IPs personales, rutas locales privadas, registros sin anonimizar, datos de usuario Android o componentes cuya redistribución no esté autorizada (incluido el IPA oficial de referencia). Respetar siempre todas las licencias aplicables.

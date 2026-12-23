@@ -6,6 +6,7 @@ Versión upstream de referencia: **Andarium 1.3 (build 20)** (`7c5d3382c` / `25a
 ## [Unreleased]
 
 ### Changed
+- Reescritura del [`README.md`](../../README.md) raíz en inglés con la identidad oficial de **AndariumX** (`asclepiotwo/AndariumX`), arquitectura de 3 sistemas, estado honesto en Fase 4, instalación vía artefactos de GitHub Actions + SideStore/JIT externo, mención a `tools/pixel-dev/andariumx_dev.py`, eliminación de enlaces públicos a `sideload/source.json` y créditos explícitos a **imxieyi** (`https://github.com/imxieyi/Kernarium`, GPL-2.0-or-later). Documentada la política bilingüe y la retención temporal de `sideload/source.json` en [`DECISIONS.md`](DECISIONS.md) ([ADR-021](DECISIONS.md)), [`AGENTS.md`](../../AGENTS.md) y [`docs/andariumx/AGENTS.md`](AGENTS.md).
 - Aclaración formal de autoridad, jerarquía de instrucciones (5 niveles) e independencia técnica de **AndariumX** respecto a `upstream` en [`AGENTS.md`](../../AGENTS.md), [`docs/andariumx/AGENTS.md`](AGENTS.md), [`UPSTREAM.md`](UPSTREAM.md) y [ADR-006](DECISIONS.md).
 
 ### Added
