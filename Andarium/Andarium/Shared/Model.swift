@@ -2260,8 +2260,14 @@ final class AppModel {
     /// stale peer sessions; after a full in-place restart, re-enable it once
     /// USB debugging responds while keeping adbd RSA authentication required.
     func guestBootCompleted() {
-        guard capabilities.adbOverNetwork, case .running(.normal) = phase else { return }
-        if session.adb {
+        guard capabilities.adbOverNetwork else { return }
+        let normalPhase: Bool
+        switch phase {
+        case .running(.normal), .booting(.normal): normalPhase = true
+        default: normalPhase = false
+        }
+        guard normalPhase else { return }
+        if session.adb, case .running(.normal) = phase {
             do {
                 _ = try driver?.resetAdbOverNetwork()
                 refreshAdbAddress()
@@ -2279,9 +2285,17 @@ final class AppModel {
         let currentSession = session
         adbRestoreTask = Task { [weak self] in
             defer { self?.adbRestoreTask = nil }
-            for attempt in 0..<4 {
-                guard let self, !Task.isCancelled, self.session === currentSession,
-                      case .running(.normal) = self.phase else { return }
+            for attempt in 0..<6 {
+                guard let self, !Task.isCancelled, self.session === currentSession else { return }
+                switch self.phase {
+                case .booting(.normal):
+                    if attempt < 5 { try? await Task.sleep(for: .seconds(1)) }
+                    continue
+                case .running(.normal):
+                    break
+                default:
+                    return
+                }
                 await self.refreshUsbDebugging()
                 guard self.session === currentSession, case .running(.normal) = self.phase else { return }
                 if self.session.adb {
@@ -2294,7 +2308,7 @@ final class AppModel {
                     self.setAdbOverNetwork(true)
                     return
                 }
-                if attempt < 3 {
+                if attempt < 5 {
                     try? await Task.sleep(for: .seconds(1))
                 }
             }

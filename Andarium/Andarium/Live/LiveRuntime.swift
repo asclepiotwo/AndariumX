@@ -1774,13 +1774,15 @@ final class LiveRuntime: RuntimeDriver {
             updateThermal()
             updateGuestRotation()
             updateSpaceWatch()
-            model.guestBootCompleted()
             // An update counts as applied once its start has booted, whatever
             // happens to the application after that.
             do { try storage.bootCompleted() } catch { print("Andarium: the guest's record was not updated: \(error.localizedDescription)") }
         }
         for milestone in milestones where model.bootTracker.reach(milestone, atSeconds: seconds) {
             print("Andarium: boot reached \(milestone) at \(seconds) s")
+        }
+        if bootCompleted {
+            model.guestBootCompleted()
         }
     }
 
