@@ -8,14 +8,14 @@
 
 ```text
 AndariumX (com.andariumx.app)
-├── Andarium Original (andarium-original)  [Disponible (.available), imagen base inalterada]
+├── Andarium Original (andarium-original)  [Disponible (.available), imagen base inalterada, AOT conservado]
 │   ├── Perfil principal
 │   └── Perfil de pruebas
-├── Pixel Edition (pixel-edition)          [Pendiente (.pending) en Fase 2]
+├── Pixel Edition (pixel-edition)          [Disponible (.available) — Capa 1 / Pixel 10 Pro en Fase 3]
 │   ├── Pixel personal
-│   └── Pixel de desarrollo
-└── Sistemas personalizados (custom-system)[Pendiente (.pending) en Fase 2; arquitectura preparada]
-    └── Disponible en el futuro
+│   └── Pixel de desarrollo (Root asistido + ADB LAN con RSA obligatoria)
+└── Sistemas personalizados (custom-system)[Pendiente (.pending); arquitectura preparada]
+    └── Próximamente
 ```
 
 - **`[VERIFIED]` Restricción del motor:** Por diseño de Kernarium (`docs/architecture.md`), solo **un sistema y un perfil** pueden ejecutarse en un momento dado dentro del proceso iOS. Cambiar de sistema o de perfil requiere guardar la selección y reiniciar la sesión de AndariumX.
@@ -32,15 +32,16 @@ AndariumX (com.andariumx.app)
 | **Identidad hardware / overrides de ejecución** | **Por Perfil** | `Guest` settings (`RAM`, `vCPUs`, `use_jit`, `resolution`, `120Hz`, `haptics`, `camera`, `location`, `adb_network_dev_mode`) | `[VERIFIED]`/`[PROPOSED]` Cada perfil guarda sus recursos; la UI respeta siempre los límites reales del iPhone (`guest_memory_budget.hpp`). |
 | **Claves ADB y registros** | **Por Perfil** | Keychain (`com.andariumx.app.adb-key.<vm-uuid>`), `Application Support/` o carpeta del perfil (`session`, `start.txt`, `andarium/*.txt`) | `[VERIFIED]`/`[PROPOSED]` Cada perfil tiene su propia clave RSA-2048 ADB y sus registros de arranque/sesión sin contaminar a otros perfiles. |
 
-## 3. Implementación verificada en Fase 2C (`AndariumCore` + `AppEntry.swift`) `[VERIFIED]`
+## 3. Implementación verificada en Fases 2C y 3 (`AndariumCore` + `AppEntry.swift` + SwiftUI) `[VERIFIED]`
 
-1. **[`Andarium/AndariumCore/Sources/AndariumCore/Systems.swift`](../../Andarium/AndariumCore/Sources/AndariumCore/Systems.swift) (`11d531a59`):**
-   - `SystemID` (`andarium-original`, `pixel-edition`, `custom-system` y validación estricta `^[a-z0-9][a-z0-9-]{0,63}$` contra path traversal/mayúsculas).
-   - `SystemKind`, `SystemStatus` (`.available`, `.pending`, `.unavailable`), `SystemImageSource` (`.bundled` / `.imported`), `SystemCapabilities`, `SystemUpdateChannel` / `SystemUpdateRecord` (base para actualizaciones sin reinstalar el IPA) y `SystemDescriptor`.
-   - `DevelopmentAccessPolicy` (con `requireADBAuthentication == true` inmutable incluso al decodificar JSON alterado, presets `.standard` y `.pixelDevelopment`).
-   - `SystemCatalog` y `validateBoot(profileSystem:targetSystem:)`: en Fase 2 solo `andarium-original` es `.available` cuando existe `andarium-system`; `pixel-edition` y `custom-system` figuran `.pending` y rechazan el arranque con `SystemIsolationError` (`systemMismatch`, `systemNotBootable`, `missingSystemDirectory`).
+1. **[`Andarium/AndariumCore/Sources/AndariumCore/Systems.swift`](../../Andarium/AndariumCore/Sources/AndariumCore/Systems.swift):**
+   - `SystemID` (`andarium-original`, `pixel-edition`, `custom-system` y validación `^[a-z0-9][a-z0-9-]{0,63}$`).
+   - `SystemAOTPolicy` (`.preserveBundled`, `.disabledForDerivedImage`, `.userDisabled`) y `ReferenceHardwareSpec` (`.pixel10Pro`).
+   - `SystemManifest` (`andariumx-system.json`) y `SystemRepository` (`Library/Systems/<systemID>/{current,staging,previous,rollback-record.json}`): validación en streaming de SHA-256 de `system.img` y `partition-layout.json`, contrato de ABI (`arm64-v8a`) y kernel (`android-6.18`), promoción atómica, rollback seguro y fallback automático a `andarium-system/` del bundle.
+   - `SystemCatalog.resolveBoot(profileSystem:targetSystem:envAOTKeptOut:)`: bloquea cualquier arranque cruzado (`systemMismatch`) y sistemas `.pending` (`custom-system`); `andarium-original` y `pixel-edition` (Capa 1) conservan AOT; futuras imágenes derivadas externas sin blob compatible desactivan AOT limpiamente (`android_aot_disabled = 1`).
 2. **[`VirtualMachines.swift`](../../Andarium/AndariumCore/Sources/AndariumCore/VirtualMachines.swift) y [`AppEntry.swift`](../../Andarium/Andarium/Live/AppEntry.swift):**
-   - `VirtualMachine` y `VirtualMachineRecord` incorporan `systemID`; registros legados sin `systemID` migran sin pérdida de datos a `.andariumOriginal`.
-   - `AppEntry.makeModel` valida el directorio del sistema a través de `SystemCatalog.validateBoot(profileSystem: profileSystemID, targetSystem: profileSystemID)` antes de montar discos o arrancar `LiveRuntime`.
-   - **Aislamiento ante fallos:** un error en un futuro perfil o módulo de `Pixel Edition` nunca afecta a `Andarium Original` ni a su `data.img`.
-   - Cubierto por pruebas unitarias en [`SystemsTests.swift`](../../Andarium/AndariumCore/Tests/AndariumCoreTests/SystemsTests.swift) (`AndariumCore`: `4617/4617` en verde).
+   - `VirtualMachine` y `VirtualMachineRecord` incluyen `systemID` y `developmentAccess` (opcionales en JSON con migración no destructiva a `.andariumOriginal` y `.standard`).
+   - `AppEntry.makeModel` cablea `SystemCatalog`, `activeSystemDescriptor`, `activeSystemBoot`, `activeDevelopmentPolicy` y `model.translatedLibrariesKeptOut = boot.aotDisabled`.
+3. **Interfaz SwiftUI (`Andarium/Andarium/Shared/`):**
+   - [`ProfileNameSheet.swift`](../../Andarium/Andarium/Shared/ProfileNameSheet.swift), [`ProfilesSheet.swift`](../../Andarium/Andarium/Shared/ProfilesSheet.swift), [`AndariumXSystemsView.swift`](../../Andarium/Andarium/Shared/AndariumXSystemsView.swift) y [`HardwareProfileView.swift`](../../Andarium/Andarium/Shared/HardwareProfileView.swift).
+   - Cubierto por [`SystemsTests.swift`](../../Andarium/AndariumCore/Tests/AndariumCoreTests/SystemsTests.swift) y [`SystemRepositoryTests.swift`](../../Andarium/AndariumCore/Tests/AndariumCoreTests/SystemRepositoryTests.swift).

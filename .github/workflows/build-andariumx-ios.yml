@@ -17,6 +17,13 @@ on:
         options:
           - Release
           - Debug
+      test_scope:
+        description: "Unit test scope (full runs every suite; fast runs targeted AndariumX checks)"
+        type: choice
+        default: full
+        options:
+          - full
+          - fast
 
 permissions:
   contents: read
@@ -55,21 +62,33 @@ jobs:
           restore-keys: |
             xcode27-swiftpm-${{ runner.os }}-
 
-      - name: Run repository static and localization checks
+      - name: Run repository static, localization, and Python checks
         run: |
           set -euo pipefail
           python3 -B Andarium/scripts/localization.py check
+          python3 -B pixel-edition/validate_pixel_edition.py
+          python3 -B -m unittest discover -s pixel-edition/tests -p "test_*.py" -v
+          python3 -B -m unittest discover -s tools/pixel-dev/tests -p "test_*.py" -v
 
       - name: Run GuestHostCore Swift unit tests
         run: |
           set -euo pipefail
-          swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --skip UpdateNoticeTests
-          swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --filter UpdateNoticeTests --no-parallel
+          if [ "${{ inputs.test_scope }}" = "fast" ]; then
+            swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --filter SideloadSourceTests
+          else
+            swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --skip UpdateNoticeTests
+            swift test --package-path GuestHost/Core --scratch-path .build/swiftpm-cache/guesthost --filter UpdateNoticeTests --no-parallel
+          fi
 
       - name: Run AndariumCore Swift unit tests
         run: |
           set -euo pipefail
-          swift test --package-path Andarium/AndariumCore --scratch-path .build/swiftpm-cache/andariumcore
+          if [ "${{ inputs.test_scope }}" = "fast" ]; then
+            swift test --package-path Andarium/AndariumCore --scratch-path .build/swiftpm-cache/andariumcore \
+              --filter "SystemsTests|SystemRepositoryTests|VirtualMachinesTests|TranslatedLibrariesTests|LineBreaksTests|SymbolNamesTests"
+          else
+            swift test --package-path Andarium/AndariumCore --scratch-path .build/swiftpm-cache/andariumcore
+          fi
 
   build-ios-ipa:
     name: Build iOS IPA (${{ inputs.configuration }})

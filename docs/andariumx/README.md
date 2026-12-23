@@ -2,7 +2,7 @@
 
 **AndariumX** es una ampliación avanzada de [Andarium](../../Andarium/README.md) sobre el motor [Kernarium](../../Kernarium/README.md) orientada a ejecutar múltiples sistemas Android localmente en iPhone e iPadOS sin jailbreak ni servidores de streaming, con foco inicial en ofrecer una experiencia cercana a un **Google Pixel 10 Pro** (**Pixel Edition**), conservando intacto el sistema original (**Andarium OS**) y preparando la base para futuros sistemas personalizados.
 
-> **Estado actual:** Fase 1 completada (Auditoría técnica exhaustiva y preparación del workflow CI en GitHub Actions; en espera de aprobación para Fase 2). Aún no se ha modificado código funcional ni ejecutado compilaciones.
+> **Estado actual:** Fase 2 aprobada y cerrada tras pruebas físicas reales en iPhone 17 Pro Max (`A3526`, `iOS 27.3 RC`, 4 GiB RAM, JIT 58 FPS con BariStore, Magisk 31.1 y ADB LAN). Fase 3 (Edición Pulida: selector de sistemas, motor `Library/Systems/`, `Pixel Edition v0.1`, CLI Windows `andariumx_dev.py`, auditoría EROFS y blueprint de hardware virtual) en cierre de integración/CI.
 
 ## Mapa de documentación
 
@@ -30,6 +30,8 @@
 | [`DEVELOPMENT_ACCESS.md`](DEVELOPMENT_ACCESS.md) | Auditoría de root (Magisk) y ADB/ADB por red para diagnóstico sin recompilar IPA. |
 | [`BUILD_AUDIT.md`](BUILD_AUDIT.md) | Auditoría de compilación iOS en `xcode-27`, Bundle ID `com.andariumx.app`, SideStore y tamaños/cachés. |
 | [`TEST_STRATEGY.md`](TEST_STRATEGY.md) | Estrategia de validación previa y reducción de instalaciones físicas en iPhone. |
+| [`GAPPS_INTEGRATION_BLUEPRINT.md`](GAPPS_INTEGRATION_BLUEPRINT.md) | Auditoría EROFS solo lectura sobre `CP2A.260605.016` y mapa exacto para integrar GApps en Fase 4. |
+| [`VIRTUAL_HARDWARE_BLUEPRINT.md`](VIRTUAL_HARDWARE_BLUEPRINT.md) | Auditoría profunda de biometría (`vsock 703` / `KNKS` v1), `LocalAuthentication` y HALs de `android/lineage-24/overlay/`. |
 | [`REQUIRED_RESOURCES.md`](REQUIRED_RESOURCES.md) | Inventario detallado de recursos externos necesarios por fase. |
 | [`RISK_REGISTER.md`](RISK_REGISTER.md) | Registro priorizado de riesgos y obstáculos técnicos. |
 

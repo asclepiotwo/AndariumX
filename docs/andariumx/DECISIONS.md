@@ -105,3 +105,31 @@
 - **Contexto:** Es necesario soportar `Andarium Original`, `Pixel Edition` y futuros `Custom System` con perfiles independientes (`VirtualMachineStore`) compartiendo imágenes base de solo lectura y sin romper perfiles previos ni la ejecución actual de `Andarium Original`.
 - **Decisión:** Añadir [`Systems.swift`](../../Andarium/AndariumCore/Sources/AndariumCore/Systems.swift) en `AndariumCore` (`SystemID`, `SystemKind`, `SystemStatus`, `SystemImageSource`, `SystemCapabilities`, `DevelopmentAccessPolicy` con `requireADBAuthentication == true` inmutable, `SystemUpdateChannel`, `SystemUpdateRecord`, `SystemDescriptor`, `SystemIsolationError`, `SystemCatalog`), añadir `systemID` opcional retrocompatible en `VirtualMachineRecord` (migrando registros previos sin `systemID` a `.andariumOriginal`), y validar `validateBoot(profileSystem:targetSystem:)` en [`AppEntry.swift`](../../Andarium/Andarium/Live/AppEntry.swift). En Fase 2 solo `.andariumOriginal` está `.available`; `.pixelEdition` y `.customSystem` figuran explícitamente como `.pending`.
 - **Consecuencias:** Ningún perfil puede arrancar contra la imagen de otro sistema o un sistema no disponible; cualquier fallo de futuras imágenes de `Pixel Edition` queda aislado respecto a `Andarium Original`.
+
+## ADR-015: Motor `Library/Systems/` (`SystemRepository`) y política AOT por sistema
+- **Fecha:** 2026-12-23
+- **Estado:** Aceptada e implementada (Fase 3)
+- **Contexto:** Reinstalar un IPA de ~1.3 GB en cada cambio de imagen Android ralentiza el desarrollo. Además, cuando `Pixel Edition` evolucione hacia una imagen derivada externa, su `system.img` dejará de coincidir con el hash firmado del blob `UmlArm64Aot.framework`.
+- **Decisión:** Ampliar [`Systems.swift`](../../Andarium/AndariumCore/Sources/AndariumCore/Systems.swift) con `SystemManifest` (`andariumx-system.json`), `SystemAOTPolicy` (`.preserveBundled`, `.disabledForDerivedImage`, `.userDisabled`) y `SystemRepository` (`current/`, `staging/`, `previous/`, `rollback-record.json`) con validación SHA-256 en streaming, swap atómico, rollback seguro y fallback automático a `andarium-system/` del bundle si el slot externo falta o está corrupto. Cablear `boot.aotDisabled` a `model.translatedLibrariesKeptOut` (`android_aot_disabled` en `LiveRuntime.swift`), conservando AOT en `Andarium Original` y en `Pixel Edition` Capa 1 (sobre `system.img` intacto).
+- **Consecuencias:** `Andarium Original` y `Pixel Edition` Capa 1 mantienen el rendimiento AOT completo; futuras imágenes derivadas pueden actualizarse sin reinstalar el IPA y desactivan AOT de forma limpia y explícita.
+
+## ADR-016: Guardia anti-bootloop y validador estático de propiedades en `Pixel Edition v0.1`
+- **Fecha:** 2026-12-23
+- **Estado:** Aceptada e implementada (Fase 3)
+- **Contexto:** En Capa 1 (`ADR-009`), una propiedad errónea o un módulo Magisk defectuoso no debe inutilizar el perfil ni interferir con HALs Virtio/Mesa/Venus/KosmicKrisp ni SELinux `enforcing`.
+- **Decisión:** Centralizar la especificación en [`profiles/pixel-10-pro.json`](../../profiles/pixel-10-pro.json) con denylist estricta (`protectedPropertyPrefixes`, `protectedPropertyKeys`, `forbiddenValuePatterns`), crear el módulo Magisk modular [`pixel-edition/magisk-module/`](../../pixel-edition/magisk-module/) con guardia anti-bootloop (3 intentos sin `sys.boot_completed=1` crean `disable` y registran en `recovery.log`), autodiagnóstico JSON in-guest (`bin/andariumx-diag`) y validador/empaquetador determinista [`validate_pixel_edition.py`](../../pixel-edition/validate_pixel_edition.py).
+- **Consecuencias:** Ninguna propiedad crítica (`cutf_cvm`, EGL/Vulkan, ART/Zygote, `androidboot.*`, seriales, keyboxes) puede colarse por error; un fallo repetido se auto-recupera en el tercer arranque.
+
+## ADR-017: Suite CLI de desarrollo para Windows (`andariumx_dev.py`) e inspector offline de GApps
+- **Fecha:** 2026-12-23
+- **Estado:** Aceptada e implementada (Fase 3)
+- **Contexto:** El desarrollo se realiza desde Windows sobre ADB en red local. Es necesario automatizar empaquetado, despliegue, diagnóstico anonimizado, rollback y pre-validación offline de paquetes GApps antes de tocar el iPhone.
+- **Decisión:** Crear [`tools/pixel-dev/andariumx_dev.py`](../../tools/pixel-dev/andariumx_dev.py) en Python 3 estándar (sin dependencias externas) con subcomandos `build-module`, `deploy`, `doctor`, `rollback`, `logcat` e `inspect-gapps`, restringiendo ADB exclusivamente a redes locales/loopback, preservando autenticación RSA obligatoria y anonimizando todos los informes y `logcat` antes de guardarlos.
+- **Consecuencias:** Iteración y recuperación en un solo comando desde PowerShell/WSL2 y filtro preventivo antes de integrar GApps reales en Fase 4.
+
+## ADR-018: Limpieza de marca `AndariumX` en `InfoPlist.xcstrings` y cumplimiento estricto de `localization.py`
+- **Fecha:** 2026-12-23
+- **Estado:** Aceptada e implementada (Fase 3)
+- **Contexto:** En iOS, `Andarium/Localization/InfoPlist.xcstrings` sobrescribe `CFBundleDisplayName` de `Info.plist`, por lo que SpringBoard seguía mostrando `Andarium` pese a que `project.xcproj` ya definía `AndariumX`. Además, `localization.py` prohíbe literales como `Google`/`Pixel`/`GMS` en catálogos `.xcstrings` y exige los 6 idiomas completos.
+- **Decisión:** Actualizar `CFBundleDisplayName`, `CFBundleName` y las 5 cadenas `NS*UsageDescription` a `AndariumX` en `InfoPlist.xcstrings`, `project.xcproj`, `localization.py` (`APPLICATION_NAME = "AndariumX"`), `english-only.json` y `test_localization.py`; renombrar los títulos visibles principales (`HomeView`, `BootView`, `InfoSheet`) a `AndariumX` manteniendo intactas las licencias upstream, `Andarium Original` y los textos internos verificados por tests existentes; pasar nombres de sistema y referencia (`Pixel Edition`, `Google Pixel 10 Pro`, `Tensor G5`) dinámicamente vía `Text(verbatim:)`/`%@`.
+- **Consecuencias:** Identidad visual coherente en SpringBoard e interfaz, 6 idiomas válidos y `localization.py check` limpio sin errores.

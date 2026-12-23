@@ -2,27 +2,21 @@
 
 El progreso de una fase a la siguiente requiere completar sus criterios de salida y contar con autorización del usuario antes de generar o instalar candidatos IPA.
 
-## Fase 0 — Inicialización y comprensión *(Actual)*
-- Verificar repositorio, remotes (`origin`/`upstream`) y rama `develop`.
-- Auditar arquitectura original, perfiles, bundle ID y requisitos de build.
-- Crear los 16 documentos de memoria persistente y actualizar `.gitignore`.
-- **Salida:** Informe de inicialización aprobado por el usuario.
+## Fase 1 — Auditoría técnica exhaustiva *(Completada)*
+- Auditoría de arquitectura, sistema Android 17, viabilidad Pixel, GApps, hardware virtual, compilación y riesgos en 12 documentos.
 
-## Fase 1 — Compilación reproducible e identidad AndariumX
-- Validar cómo aportar los artefactos aceptados (kernel `android-6.18`, rootfs `20261214-los24-r39`, AOT o equivalentes) en el entorno CI sin subir binarios propietarios a Git.
-- Configurar workflow manual (`workflow_dispatch`) en GitHub Actions con `runs-on: xcode-27` y caché de dependencias.
-- **Hito 1A:** Reproducir una compilación limpia de `Andarium` original (sin firmar, lista para sideloading) y validar pruebas de host/estilo.
-- **Hito 1B:** Aplicar identidad independiente `AndariumX` (`com.andariumx.app`, `AdbKeyStore` tag propio, etiquetas GCD, icono/nombre visible) y verificar coexistencia en una **única sesión de prueba** en el iPhone junto a Andarium oficial.
+## Fase 2 — Compilación CI, identidad `AndariumX` y fundamentos multisistema *(Aprobada y cerrada)*
+- Workflow manual en `xcode-27` operativo (`Release` conservando JIT/AOT/Root/ADB).
+- Identidad independiente `AndariumX` (`com.andariumx.app`, `AdbKeyStore` tag propio, colas GCD).
+- Pruebas físicas reales en iPhone 17 Pro Max (`A3526`, `iOS 27.3 RC`, SideStore gratuita): **PASS** (4 GiB RAM reales, JIT 58 FPS con BariStore, Magisk 31.1, perfiles y ADB LAN).
 
-## Fase 2 — Arquitectura multi-sistema y perfiles aislados
-- Extender `AndariumCore` para asociar cada perfil (`VirtualMachine`) a un `systemID` inmutable y mostrar el selector de sistemas (`Andarium OS` / `Pixel Edition`, dejando el tipo extensible para futuros sistemas personalizados).
-- Adaptar empaquetado/carga de imágenes del bundle para soportar múltiples directorios de sistema sin romper `Andarium OS`.
-- Cubrir la lógica de aislamiento y migración de perfiles con pruebas unitarias en `AndariumCore`.
-
-## Fase 3 — Primer arranque de Pixel Edition + ADB + Root
-- Preparar la imagen inicial derivada de `Pixel Edition` manteniendo intacto `Andarium OS` y las funciones esenciales de Andarium.
-- Configurar arranque con depuración Android/ADB habilitada en perfiles de desarrollo (manteniendo autenticación ADB) y validar viabilidad de `root`/Magisk en `Pixel Edition`.
-- Validar discos (`system.img`, `partition-layout.json`, `data.img`) antes de empaquetar IPA y probar arranque real en iPhone recopilando `logcat` por ADB.
+## Fase 3 — Edición Pulida: Selector, `Library/Systems/`, `Pixel Edition v0.1` y CLI Windows *(En cierre de CI)*
+- Limpieza completa de marca (`InfoPlist.xcstrings` + títulos visibles + 6 idiomas).
+- Selector visual de 3 sistemas (`Andarium Original`, `Pixel Edition` Capa 1, `Custom System` próximamente), visor Hardware de Referencia vs. Efectivo, motor `Library/Systems/` con SHA-256/rollback/fallback y política AOT por sistema.
+- `profiles/pixel-10-pro.json`, módulo Magisk `pixel-edition/magisk-module/` con guardia anti-bootloop y `andariumx-diag`.
+- Suite CLI Windows `tools/pixel-dev/andariumx_dev.py` (`build-module`, `deploy`, `doctor`, `rollback`, `logcat`, `inspect-gapps`).
+- Auditoría EROFS solo lectura (`GAPPS_INTEGRATION_BLUEPRINT.md`) y plano de hardware virtual (`VIRTUAL_HARDWARE_BLUEPRINT.md`).
+- **Salida:** CI `full` verde + único IPA candidato de Fase 3 + prueba física agrupada en iPhone.
 
 ## Fase 4 — GApps básicas y estabilización
 - Con recursos auténticos aportados/autorizados por el usuario, integrar Etapa 1 (GSF, Play Services, Play Store, `privapp-permissions`, SELinux).

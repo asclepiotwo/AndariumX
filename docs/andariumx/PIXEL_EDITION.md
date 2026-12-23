@@ -46,3 +46,10 @@ Especificaciones consultadas en documentación técnica pública (sujetas a veri
 2. **Etapas posteriores (Experiencia Pixel completa):** Pixel Launcher (o equivalente auténtico compatible), Google Fotos, Google Maps, Gboard, Gemini, Contactos, Calendario, Chrome, YouTube, Mensajes, Teléfono, Cámara (si es compatible con el HAL actual), servicios de personalización y asistente de configuración inicial.
 
 **Regla estricta:** instalar de forma incremental para aislar fallos de arranque, SELinux o dependencias. Toda app o paquete debe ser auténtico y proporcionado o autorizado por el usuario (ver [`RESOURCE_POLICY.md`](RESOURCE_POLICY.md)).
+
+## 5. Implementación de `Pixel Edition v0.1` (Fase 3 — Capa 1)
+
+- **Perfil versionado:** [`profiles/pixel-10-pro.json`](../../profiles/pixel-10-pro.json) (`schemaVersion: 1`, `profileVersion: "0.1.0"`) separa estrictamente `referenceHardware`, `effectiveHardware` (4 GiB RAM reales verificados en iPhone 17 Pro Max `A3526`), `virtualHardware`, `unsupportedHardware`, `safeSystemProperties` y la denylist (`protectedPropertyPrefixes`, `protectedPropertyKeys`, `forbiddenValuePatterns`).
+- **Módulo Magisk systemless blindado:** [`pixel-edition/magisk-module/`](../../pixel-edition/magisk-module/) (`andariumx_pixel_edition` v0.1.0) aplica únicamente propiedades descriptivas seguras (`ro.product.manufacturer/brand/model/marketname` y `ro.andariumx.*`), incluye guardia anti-bootloop (3 intentos sin `sys.boot_completed=1` crean `disable` y registran en `/data/adb/andariumx/recovery.log`), autodiagnóstico JSON (`bin/andariumx-diag`) y andamiaje vacío `system/product/etc/{permissions,sysconfig}/` para Fase 4.
+- **Validador y empaquetador determinista:** [`pixel-edition/validate_pixel_edition.py`](../../pixel-edition/validate_pixel_edition.py) + [`pixel-edition/tests/test_pixel_edition.py`](../../pixel-edition/tests/test_pixel_edition.py).
+- **Planos técnicos asociados:** [`GAPPS_INTEGRATION_BLUEPRINT.md`](GAPPS_INTEGRATION_BLUEPRINT.md) (auditoría EROFS solo lectura para Fase 4) y [`VIRTUAL_HARDWARE_BLUEPRINT.md`](VIRTUAL_HARDWARE_BLUEPRINT.md) (biometría `vsock 703` y HALs para Fases 5/6).

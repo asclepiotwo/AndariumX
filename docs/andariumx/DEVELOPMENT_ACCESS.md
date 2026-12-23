@@ -36,8 +36,16 @@
 | **Reiniciar Android sin reinstalar IPA** | `adb reboot` o apagado limpio (`poweroff`) -> vuelve a Home dentro del proceso iOS (`uml_emulator_release_guest`). | `[VERIFIED]` Un `reboot` en Android reinicia in-process bajo `KernariumRestartLoop`. |
 | **Recuperar sistema que no arranca** | Arranque con `safe_mode` (`androidboot.kernarium.safe_mode=1` desactiva módulos Magisk), modo Recovery (`misc` `boot-recovery`), o restaurar Snapshot APFS del perfil. | `[VERIFIED]` Reduce drásticamente el riesgo de inutilizar un perfil. |
 
-## 4. Propuesta para perfiles de desarrollo de Pixel Edition `[PROPOSED]`
+## 4. Implementación de perfiles de desarrollo y CLI Windows (Fase 3) `[VERIFIED]`
 
-- Permitir marcar un perfil como **Perfil de desarrollo** (con consentimiento explícito del usuario):
-  1. Pasar propiedades de arranque o configuración inicial para tener **Depuración USB** habilitada desde los primeros arranques (o tras SetupWizard).
-  2. Ofrecer un interruptor específico de perfil (desactivado por defecto en producción) para **auto-iniciar `AdbNetworkBridge`** al entrar en sesión en ese perfil de desarrollo, mostrando un indicador visible constante (`ADB LAN: <IP>:5555`) y manteniendo **obligatoriamente** la autenticación RSA de `adbd` y la restricción estricta a la red local (nunca `adb_auth=0` en builds para iPhone ni exposición a internet).
+- **Perfil de desarrollo en la app iOS:** al crear un perfil de `Pixel Edition` en [`ProfileNameSheet.swift`](../../Andarium/Andarium/Shared/ProfileNameSheet.swift), el usuario puede marcar **Perfil de desarrollo** (`DevelopmentAccessPolicy.pixelDevelopment`), que:
+  1. Asiste la activación inicial de Magisk root en `NewGuestSheet` (si el release dispone de `root/`).
+  2. Auto-activa `AdbNetworkBridge` una vez por sesión cuando Android reporta Depuración USB habilitada (`Model.swift`), manteniendo obligatoriamente `requireADBAuthentication == true` y restricción estricta a la red local.
+  3. Muestra un indicador visual discreto `ADB LAN <IP>:5555` con icono de candado en [`SessionView.swift`](../../Andarium/Andarium/Live/SessionView.swift) y en [`Settings.swift`](../../Andarium/Andarium/Shared/Settings.swift).
+- **Suite CLI Windows (`tools/pixel-dev/andariumx_dev.py`):** Python 3 estándar (sin dependencias externas), compatible con PowerShell y WSL2:
+  - `build-module`: valida con `pixel-edition/validate_pixel_edition.py` y genera `dist/andariumx-pixel-edition-v0.1.0.zip` determinista + `.sha256`.
+  - `deploy --target IP:5555`: valida IP local/loopback, verifica `device` y `su -c id` (`uid=0`), instala vía Magisk, verifica módulo y ofrece reinicio limpio (`svc power reboot`).
+  - `doctor --target IP:5555`: ejecuta `andariumx-diag` (con fallback), valida salud/HALs/4 GiB/SELinux y guarda informe `.json` + `.md` **anonimizado**.
+  - `rollback --target IP:5555 (--disable | --remove)`: desactiva o desinstala el módulo en un solo comando.
+  - `logcat --target IP:5555`: captura y anonimiza logs filtrados con marca de tiempo.
+  - `inspect-gapps <archivo.zip>`: pre-validación offline (`COMPATIBLE` / `WARNING` / `BLOCKER`) para paquetes GApps de Fase 4.
