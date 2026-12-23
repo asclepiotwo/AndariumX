@@ -1,0 +1,213 @@
+#!/system/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -u
+
+MODDIR="${ANDARIUMX_MODDIR:-/data/adb/modules/andariumx_pixel_edition}"
+STATE_DIR="${ANDARIUMX_STATE_DIR:-/data/adb/andariumx}"
+GETPROP_BIN="${ANDARIUMX_GETPROP_BIN:-getprop}"
+
+json_escape() {
+	printf '%s' "$1" |
+		tr '\r\n\t' '   ' |
+		tr -d '\001-\010\013\014\016-\037\177' |
+		sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
+json_str() {
+	printf '"%s"' "$(json_escape "$1")"
+}
+
+get_prop() {
+	if command -v "$GETPROP_BIN" >/dev/null 2>&1 || [ -x "$GETPROP_BIN" ]; then
+		"$GETPROP_BIN" "$1" 2>/dev/null || printf ''
+	else
+		printf ''
+	fi
+}
+
+is_uint() {
+	case "$1" in
+		''|*[!0-9]*)
+			return 1
+			;;
+		*)
+			return 0
+			;;
+	esac
+}
+
+json_uint_or_null() {
+	if is_uint "$1"; then
+		printf '%s' "$1"
+	else
+		printf 'null'
+	fi
+}
+
+read_module_id() {
+	if [ -f "$MODDIR/module.prop" ]; then
+		found="$(sed -n 's/^id=//p' "$MODDIR/module.prop" 2>/dev/null | head -n 1)"
+		if [ -n "$found" ]; then
+			printf '%s' "$found"
+			return
+		fi
+	fi
+	printf 'andariumx_pixel_edition'
+}
+
+print_json_lines_array() {
+	first=1
+	printf '['
+	while IFS= read -r line || [ -n "$line" ]; do
+		if [ "$first" -eq 0 ]; then
+			printf ', '
+		fi
+		first=0
+		json_str "$line"
+	done
+	printf ']'
+}
+
+# Memory (MB) parsed safely from free -m.
+mem_total=''
+mem_used=''
+mem_free=''
+mem_available=''
+if command -v free >/dev/null 2>&1; then
+	mem_line="$(free -m 2>/dev/null | awk '/^Mem:/ { print $2, $3, $4, ($7 != "" ? $7 : ""); exit }' || printf '')"
+	if [ -n "$mem_line" ]; then
+		set -f
+		# shellcheck disable=SC2086
+		set -- $mem_line
+		set +f
+		mem_total="${1:-}"
+		mem_used="${2:-}"
+		mem_free="${3:-}"
+		mem_available="${4:-}"
+	fi
+fi
+
+# CPU count.
+cpu_count=''
+if command -v nproc >/dev/null 2>&1; then
+	cpu_count="$(nproc 2>/dev/null || printf '')"
+fi
+
+# SELinux status.
+selinux=''
+if command -v getenforce >/dev/null 2>&1; then
+	selinux="$(getenforce 2>/dev/null || printf '')"
+fi
+
+# Magisk version (optional).
+magisk_version=''
+if command -v magisk >/dev/null 2>&1; then
+	magisk_version="$(magisk -v 2>/dev/null || printf '')"
+fi
+
+# Module state.
+mod_id="$(read_module_id)"
+disabled_flag='false'
+enabled='false'
+if [ -f "$MODDIR/disable" ]; then
+	disabled_flag='true'
+fi
+if [ -d "$MODDIR" ] && [ ! -f "$MODDIR/disable" ] && [ ! -f "$MODDIR/remove" ]; then
+	enabled='true'
+fi
+
+boot_attempts='0'
+if [ -f "$STATE_DIR/boot_attempts" ]; then
+	raw_attempts="$(cat "$STATE_DIR/boot_attempts" 2>/dev/null || printf '0')"
+	if is_uint "$raw_attempts"; then
+		boot_attempts="$raw_attempts"
+	fi
+fi
+
+last_healthy_boot=''
+if [ -f "$STATE_DIR/last_healthy_boot" ]; then
+	last_healthy_boot="$(head -n 1 "$STATE_DIR/last_healthy_boot" 2>/dev/null || printf '')"
+fi
+
+# Graphics renderer summary.
+sf_gles=''
+if command -v dumpsys >/dev/null 2>&1; then
+	sf_gles="$(dumpsys SurfaceFlinger 2>/dev/null | grep -m1 GLES 2>/dev/null || printf '')"
+fi
+
+# Build JSON output cleanly.
+printf '{\n'
+printf '  "ro_product": {\n'
+printf '    "manufacturer": %s,\n' "$(json_str "$(get_prop ro.product.manufacturer)")"
+printf '    "brand": %s,\n' "$(json_str "$(get_prop ro.product.brand)")"
+printf '    "model": %s,\n' "$(json_str "$(get_prop ro.product.model)")"
+printf '    "marketname": %s,\n' "$(json_str "$(get_prop ro.product.marketname)")"
+printf '    "device": %s,\n' "$(json_str "$(get_prop ro.product.device)")"
+printf '    "name": %s,\n' "$(json_str "$(get_prop ro.product.name)")"
+printf '    "board": %s\n' "$(json_str "$(get_prop ro.product.board)")"
+printf '  },\n'
+
+printf '  "ro_andariumx": {\n'
+printf '    "edition": %s,\n' "$(json_str "$(get_prop ro.andariumx.edition)")"
+printf '    "version": %s,\n' "$(json_str "$(get_prop ro.andariumx.version)")"
+printf '    "reference_model": %s,\n' "$(json_str "$(get_prop ro.andariumx.reference_model)")"
+printf '    "reference_soc": %s,\n' "$(json_str "$(get_prop ro.andariumx.reference_soc)")"
+printf '    "virtual": %s\n' "$(json_str "$(get_prop ro.andariumx.virtual)")"
+printf '  },\n'
+
+printf '  "build": {\n'
+printf '    "release": %s,\n' "$(json_str "$(get_prop ro.build.version.release)")"
+printf '    "sdk": %s,\n' "$(json_str "$(get_prop ro.build.version.sdk)")"
+printf '    "id": %s,\n' "$(json_str "$(get_prop ro.build.id)")"
+printf '    "security_patch": %s,\n' "$(json_str "$(get_prop ro.build.version.security_patch)")"
+printf '    "fingerprint": %s\n' "$(json_str "$(get_prop ro.build.fingerprint)")"
+printf '  },\n'
+
+printf '  "memory_mb": {\n'
+printf '    "total": %s,\n' "$(json_uint_or_null "$mem_total")"
+printf '    "used": %s,\n' "$(json_uint_or_null "$mem_used")"
+printf '    "free": %s,\n' "$(json_uint_or_null "$mem_free")"
+printf '    "available": %s\n' "$(json_uint_or_null "$mem_available")"
+printf '  },\n'
+
+printf '  "cpu_count": %s,\n' "$(json_uint_or_null "$cpu_count")"
+printf '  "selinux": %s,\n' "$(json_str "$selinux")"
+printf '  "magisk_version": %s,\n' "$(json_str "$magisk_version")"
+
+printf '  "module_state": {\n'
+printf '    "id": %s,\n' "$(json_str "$mod_id")"
+printf '    "enabled": %s,\n' "$enabled"
+printf '    "disabled_flag": %s,\n' "$disabled_flag"
+printf '    "boot_attempts": %s,\n' "$boot_attempts"
+printf '    "last_healthy_boot": %s,\n' "$(json_str "$last_healthy_boot")"
+printf '    "recovery_log_tail": '
+if [ -f "$STATE_DIR/recovery.log" ]; then
+	tail -n 10 "$STATE_DIR/recovery.log" 2>/dev/null | print_json_lines_array
+else
+	printf '[]'
+fi
+printf '\n  },\n'
+
+printf '  "graphics_renderer": {\n'
+printf '    "egl": %s,\n' "$(json_str "$(get_prop ro.hardware.egl)")"
+printf '    "vulkan": %s,\n' "$(json_str "$(get_prop ro.hardware.vulkan)")"
+printf '    "hwui_renderer": %s,\n' "$(json_str "$(get_prop debug.hwui.renderer)")"
+printf '    "surfaceflinger_gles": %s\n' "$(json_str "$sf_gles")"
+printf '  },\n'
+
+printf '  "critical_services": {\n'
+printf '    "surfaceflinger": %s,\n' "$(json_str "$(get_prop init.svc.surfaceflinger)")"
+printf '    "adbd": %s,\n' "$(json_str "$(get_prop init.svc.adbd)")"
+printf '    "zygote64": %s,\n' "$(json_str "$(get_prop init.svc.zygote64)")"
+printf '    "netd": %s\n' "$(json_str "$(get_prop init.svc.netd)")"
+printf '  },\n'
+
+printf '  "recent_errors": '
+if command -v logcat >/dev/null 2>&1; then
+	logcat -d -b crash -t 20 2>/dev/null | head -n 15 | print_json_lines_array
+else
+	printf '[]'
+fi
+printf '\n}\n'
+
+exit 0

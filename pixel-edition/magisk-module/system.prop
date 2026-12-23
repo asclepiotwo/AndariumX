@@ -1,0 +1,12 @@
+# AndariumX Pixel Edition v0.1.0 - safe descriptive identity properties.
+# Must match safeSystemProperties in profiles/pixel-10-pro.json 1:1.
+# Never add hardware, bootloader, HAL, SELinux, or attestation overrides here.
+ro.product.manufacturer=Google
+ro.product.brand=google
+ro.product.model=Pixel 10 Pro
+ro.product.marketname=Pixel 10 Pro
+ro.andariumx.edition=pixel
+ro.andariumx.version=0.1.0
+ro.andariumx.reference_model=Pixel 10 Pro
+ro.andariumx.reference_soc=Tensor G5
+ro.andariumx.virtual=1
